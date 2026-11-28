@@ -1,0 +1,160 @@
+// The ONLY place screens get data from. EXPO_PUBLIC_USE_MOCK=true -> JSON files in ./mock, otherwise the Node API.
+// Both modes return the same screen types, so switching the flag never changes a screen.
+import type { Language } from '../i18n'
+import type {
+  MakingChargeInput,
+  MakingChargeResult,
+  NewPieceInput,
+  PriceCheckInput,
+  PriceCheckResult,
+  PricesData,
+  VaultPiece,
+  VaultSummary,
+  ZakatStatus,
+} from '../types'
+import { apiFetch, USE_MOCK } from './client'
+import type {
+  GoldRecord,
+  GoldRecordInput,
+  HistoryRange,
+  MakingChargeDto,
+  PriceCheckDto,
+  PriceHistory,
+  PriceSnapshot,
+  VaultSummaryDto,
+  ZakatStatusDto,
+} from './contract'
+import { toPricesData, toVaultPiece, toVaultSummary, toZakatStatus } from './mappers'
+import mockLatest from './mock/prices-latest.json'
+import mockPriceRanges from './mock/price-check-range.json'
+import mockRecords from './mock/vault-records.json'
+import mockSummary from './mock/vault-summary.json'
+import mockZakatAbove from './mock/zakat-above.json'
+import mockZakatBelow from './mock/zakat-below.json'
+
+const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
+const toPiasters = (egp: number) => Math.round(egp * 100)
+
+// ---------- Prices (F-07) ----------
+function mockHistory(karat: '24' | '21' | '18', range: HistoryRange): PriceHistory {
+  const base = (mockLatest as PriceSnapshot).gram_price_piasters[karat]
+  const count = { '1W': 7, '1M': 30, '3M': 13, '1Y': 12 }[range]
+  const now = Date.now()
+  const step = { '1W': 1, '1M': 1, '3M': 7, '1Y': 30 }[range] * 86_400_000
+  const points = Array.from({ length: count }, (_, i) => ({
+    at: new Date(now - (count - 1 - i) * step).toISOString(),
+    gram_price_piasters: Math.round(base * (0.96 + (i / (count - 1)) * 0.04 + Math.sin(i) * 0.004)),
+  }))
+  return { karat: Number(karat), points }
+}
+
+export async function getLatestPrices(language: Language, range: HistoryRange = '1M'): Promise<PricesData> {
+  const karats = ['24', '21', '18'] as const
+  if (USE_MOCK) {
+    await delay()
+    const histories = Object.fromEntries(karats.map((k) => [k, mockHistory(k, range)])) as Record<(typeof karats)[number], PriceHistory>
+    return toPricesData(mockLatest as PriceSnapshot, histories, language)
+  }
+  const latest = await apiFetch<PriceSnapshot>('/prices/latest')
+  // /prices/history is not merged yet (B2, W2). Until then the chart is simply empty.
+  const entries = await Promise.all(
+    karats.map(async (k) => {
+      try {
+        return [k, await apiFetch<PriceHistory>(`/prices/history?karat=${k}&range=${range}`)] as const
+      } catch {
+        return [k, undefined] as const
+      }
+    }),
+  )
+  return toPricesData(latest, Object.fromEntries(entries) as Record<(typeof karats)[number], PriceHistory | undefined>, language)
+}
+
+// ---------- Vault (F-08, F-09, F-13) ----------
+let mockVault: GoldRecord[] = [...(mockRecords as GoldRecord[])]
+
+export async function getVaultRecords(): Promise<VaultPiece[]> {
+  if (USE_MOCK) {
+    await delay()
+    return mockVault.map(toVaultPiece)
+  }
+  return (await apiFetch<GoldRecord[]>('/vault/records')).map(toVaultPiece)
+}
+
+export async function getVaultSummary(): Promise<VaultSummary> {
+  if (USE_MOCK) {
+    await delay()
+    return toVaultSummary(mockSummary as VaultSummaryDto)
+  }
+  return toVaultSummary(await apiFetch<VaultSummaryDto>('/vault/summary'))
+}
+
+export async function addVaultRecord(piece: NewPieceInput): Promise<void> {
+  const body: GoldRecordInput = {
+    piece_type: piece.type,
+    karat: piece.karat,
+    weight_g: piece.weightG,
+    price_piasters: toPiasters(piece.price),
+    making_charge_piasters: piece.makingCharge != null ? toPiasters(piece.makingCharge) : null,
+    purchased_on: piece.date,
+    shop_name: piece.shopName ?? null,
+  }
+  if (USE_MOCK) {
+    await delay()
+    mockVault = [...mockVault, { ...body, id: String(Date.now()), source: 'manual', created_at: new Date().toISOString() }]
+    return
+  }
+  await apiFetch<GoldRecord>('/vault/records', { method: 'POST', body })
+}
+
+// ---------- Zakat (F-14) ----------
+// In mock mode the zakat screen can show both states (the Settings/dev switch is not needed any more).
+export async function getZakatStatus(language: Language, mockAboveNisab = true): Promise<ZakatStatus> {
+  if (USE_MOCK) {
+    await delay()
+    return toZakatStatus((mockAboveNisab ? mockZakatAbove : mockZakatBelow) as ZakatStatusDto, language)
+  }
+  return toZakatStatus(await apiFetch<ZakatStatusDto>('/zakat/status'), language)
+}
+
+// ---------- Calculators (F-15) and Price Check (F-16) ----------
+// MOCK MODE ONLY: tiny local math so the screens react to input. Real calculation lives in services/api/src/domain.
+export async function calculateMakingCharge(input: MakingChargeInput): Promise<MakingChargeResult> {
+  if (USE_MOCK) {
+    await delay(150)
+    const rate = (mockLatest as PriceSnapshot).gram_price_piasters[String(input.karat) as '24' | '21' | '18'] / 100
+    const goldValue = input.weightG * rate
+    const totalMaking = Math.max(input.totalPrice - goldValue, 0)
+    return { goldValue, totalMaking, makingPerGram: totalMaking / input.weightG }
+  }
+  const dto = await apiFetch<MakingChargeDto>('/calculators/making-charge', {
+    method: 'POST',
+    body: { weight_g: input.weightG, karat: input.karat, total_price_piasters: toPiasters(input.totalPrice) },
+  })
+  return {
+    goldValue: dto.gold_value_piasters / 100,
+    totalMaking: dto.total_making_piasters / 100,
+    makingPerGram: dto.making_per_gram_piasters / 100,
+  }
+}
+
+export async function checkPrice(input: PriceCheckInput): Promise<PriceCheckResult> {
+  if (USE_MOCK) {
+    await delay(150)
+    const rate = (mockLatest as PriceSnapshot).gram_price_piasters[String(input.karat) as '24' | '21' | '18'] / 100
+    const range = mockPriceRanges[input.type]
+    const makingPct = (input.makingCharge / (input.weightG * rate)) * 100
+    const status = makingPct < range.min ? 'low' : makingPct > range.max ? 'high' : 'ok'
+    return { status, makingPct, rangeMaxPct: range.max }
+  }
+  const dto = await apiFetch<PriceCheckDto>('/price-check', {
+    method: 'POST',
+    body: {
+      piece_type: input.type,
+      karat: input.karat,
+      weight_g: input.weightG,
+      total_price_piasters: toPiasters(input.totalPrice),
+      making_charge_piasters: toPiasters(input.makingCharge),
+    },
+  })
+  return { status: dto.status, makingPct: dto.making_pct, rangeMaxPct: dto.range_max_pct }
+}

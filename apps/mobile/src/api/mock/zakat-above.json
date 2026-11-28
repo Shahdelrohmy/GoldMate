@@ -1,0 +1,10 @@
+{
+  "pure_weight_g": 92.6,
+  "nisab_g": 85,
+  "above_nisab": true,
+  "hawl_start_gregorian": "2026-06-01",
+  "hawl_start_hijri": "1448-12-15",
+  "days_remaining": 142,
+  "zakat_due_piasters": 1234000,
+  "disclaimer": "This is a calculation aid, not a fatwa"
+}

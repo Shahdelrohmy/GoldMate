@@ -1,5 +1,7 @@
 
 import { I18nManager, Platform } from 'react-native';
+import { reloadAppAsync } from 'expo';
+import { getLocales } from 'expo-localization';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n from 'i18next';
 import { initReactI18next, useTranslation } from 'react-i18next';
@@ -48,8 +50,9 @@ async function saveLanguage(language: Language) {
 async function initializeI18n() {
   const savedLanguage = await getSavedLanguage();
 
-  const startLanguage: Language =
-    savedLanguage ?? (I18nManager.isRTL ? 'ar' : 'en');
+  // First launch follows the phone language (F-04).
+  const phoneLanguage: Language = getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
+  const startLanguage: Language = savedLanguage ?? phoneLanguage;
 
   await i18n.use(initReactI18next).init({
     resources: {
@@ -62,6 +65,23 @@ async function initializeI18n() {
       escapeValue: false,
     },
   });
+
+  await syncDirection(startLanguage);
+}
+
+// Direction (RTL/LTR) only changes after the app reloads. Returns true when a reload was started.
+async function syncDirection(language: Language): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const wantsRTL = language === 'ar';
+  if (I18nManager.isRTL === wantsRTL) return false;
+  I18nManager.allowRTL(true);
+  I18nManager.forceRTL(wantsRTL);
+  try {
+    await reloadAppAsync();
+  } catch {
+    // Some dev builds cannot reload by themselves: the user must reopen the app once.
+  }
+  return true;
 }
 
 const i18nReady = initializeI18n();
@@ -80,14 +100,7 @@ export function useLanguage() {
     await saveLanguage(next);
     await instance.changeLanguage(next);
 
-    if (Platform.OS !== 'web') {
-      const wantsRTL = next === 'ar';
-
-      if (I18nManager.isRTL !== wantsRTL) {
-        I18nManager.allowRTL(true);
-        I18nManager.forceRTL(wantsRTL);
-      }
-    }
+    await syncDirection(next);
   };
 
   return { t, language, setLanguage };
