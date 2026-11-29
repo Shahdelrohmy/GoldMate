@@ -1,13 +1,18 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
     dates are ISO 8601. Every price is an estimate and the response says so.
     Decision: the Spread is a FIXED amount per gram of 24K gold, in piasters (stored in app_settings as
     `default_spread_piasters_per_gram`, edited by the Admin). Source: Month1_Detailed_Tasks.md, calculations 6 and 8.
+    Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
+    unauthorized (401), forbidden (403), not_found (404), price_unavailable (404, no price row yet), no_range (404, no price range yet),
+    internal_error (500). Every endpoint except /health needs the Supabase token, so any of them can answer 401.
+    Changes in 1.1.0: PATCH /vault/records/{id} takes a partial body; 404 for missing records, prices and ranges;
+    ZakatStatus gets `rate_pct`; validation rules written next to GoldRecordInput.
     Open items: (1) the buy-sell and break-even calculator shapes and the manual price endpoint are PROPOSED,
     B2 + M2 confirm them on Saturday of Week 2; (2) consent, delete-account and export-my-data endpoints (F-05) are added in Week 3.
 servers:
@@ -56,6 +61,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PriceSnapshot" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /prices/history:
@@ -88,6 +95,8 @@ paths:
                       properties:
                         at: { type: string, format: date-time }
                         gram_price_piasters: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
   /admin/prices/manual:
@@ -112,13 +121,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PriceSnapshot" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /vault/records:
     get:
-      summary: List the signed-in user's Gold Records
+      summary: List the signed-in user's Gold Records (newest purchase first, no pagination in Month 1)
       responses:
         "200":
           description: Records
@@ -127,6 +136,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/GoldRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
     post:
       summary: Add a Gold Record (manual entry in Month 1)
@@ -141,6 +151,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GoldRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
   /vault/records/{id}:
@@ -150,43 +162,52 @@ paths:
         required: true
         schema: { type: string, format: uuid }
     get:
-      summary: Get one record
+      summary: Get one record (404 not_found also when it belongs to another user)
       responses:
         "200":
           description: Record
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GoldRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
     patch:
-      summary: Update a record
+      summary: Update a record (send only the fields that change)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/GoldRecordInput" }
+            schema: { $ref: "#/components/schemas/GoldRecordUpdate" }
       responses:
         "200":
           description: Updated
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GoldRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
     delete:
       summary: Delete a record
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /vault/summary:
     get:
-      summary: The 8 Vault calculations
+      summary: The 8 Vault calculations (404 price_unavailable when there is no price yet; an empty Vault returns zeros and nulls, not an error)
       responses:
         "200":
           description: Summary (all values are estimates)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VaultSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /zakat/status:
@@ -198,6 +219,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ZakatStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /calculators/buy-sell:
@@ -231,6 +254,9 @@ paths:
                   sell_total_piasters: { type: integer, format: int64 }
                   spread_piasters_per_gram: { type: integer, format: int64, description: "Admin spread, piasters per gram of 24K" }
                   is_estimate: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /calculators/break-even:
@@ -263,6 +289,9 @@ paths:
                   current_gram24_piasters: { type: integer, format: int64 }
                   difference_piasters: { type: integer, format: int64, description: "break-even minus current; positive = the price still has to rise" }
                   is_estimate: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /calculators/making-charge:
@@ -292,6 +321,9 @@ paths:
                   total_making_piasters: { type: integer, format: int64 }
                   making_per_gram_piasters: { type: integer, format: int64 }
                   is_estimate: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /price-check:
@@ -326,6 +358,9 @@ paths:
                   making_pct: { type: number }
                   range_min_pct: { type: number }
                   range_max_pct: { type: number }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
 components:
@@ -339,6 +374,26 @@ components:
   responses:
     Error:
       description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BadRequest:
+      description: Invalid input (code validation_failed or invalid_json)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid or expired token (code unauthorized)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The role is not allowed (code forbidden)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found (code not_found, price_unavailable or no_range)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -375,7 +430,25 @@ components:
 
     GoldRecordInput:
       type: object
+      description: |
+        Validation (zod on the server, same rules on the form): weight_g > 0 with at most 3 decimals, price_piasters >= 0,
+        making_charge_piasters >= 0 and not more than price_piasters, karat 24/21/18, purchased_on a real date.
+        `source` is never sent by the app: manual entry always stores "manual".
       required: [piece_type, karat, weight_g, price_piasters, purchased_on]
+      properties:
+        piece_type: { type: string, enum: [coin, bar, jewelry] }
+        karat: { type: integer, enum: [24, 21, 18] }
+        weight_g: { type: number, minimum: 0.001 }
+        price_piasters: { type: integer, format: int64, minimum: 0 }
+        making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true }
+        purchased_on: { type: string, format: date }
+        shop_name: { type: string, nullable: true }
+        invoice_image_path: { type: string, nullable: true }
+
+    GoldRecordUpdate:
+      type: object
+      description: Same fields as GoldRecordInput, all optional. At least one field is required.
+      minProperties: 1
       properties:
         piece_type: { type: string, enum: [coin, bar, jewelry] }
         karat: { type: integer, enum: [24, 21, 18] }
@@ -430,6 +503,7 @@ components:
       properties:
         pure_weight_g: { type: number }
         nisab_g: { type: number, description: "From app_settings (85)" }
+        rate_pct: { type: number, description: "Zakat rate in percent, from app_settings (2.5). The app shows it and never hard-codes it." }
         above_nisab: { type: boolean }
         hawl_start_gregorian: { type: string, format: date, nullable: true }
         hawl_start_hijri: { type: string, nullable: true, example: "1448-05-12" }
