@@ -1,4 +1,4 @@
-// Types copied BY HAND from contracts/openapi.yaml (v1). Money is integer piasters (1 EGP = 100).
+// Types copied BY HAND from contracts/openapi.yaml (v1.2.0). Money is integer piasters (1 EGP = 100).
 // If the contract changes, change this file in the same PR.
 export type Karat = 24 | 21 | 18
 
@@ -29,6 +29,9 @@ export type GoldRecordInput = {
   invoice_image_path?: string | null
 }
 
+/** PATCH /vault/records/{id}: only the fields that change (at least one). */
+export type GoldRecordUpdate = Partial<GoldRecordInput>
+
 export type GoldRecord = GoldRecordInput & {
   id: string
   source: 'manual' | 'ai_extracted_reviewed' | 'shop_verified'
@@ -51,6 +54,8 @@ export type VaultSummaryDto = {
 export type ZakatStatusDto = {
   pure_weight_g: number
   nisab_g: number
+  /** Zakat rate in percent from app_settings (2.5). Never hard-code it in the app. */
+  rate_pct?: number
   above_nisab: boolean
   hawl_start_gregorian?: string | null
   hawl_start_hijri?: string | null
@@ -71,4 +76,29 @@ export type PriceCheckDto = {
   making_pct: number
   range_min_pct: number
   range_max_pct: number
+}
+
+// POST /calculators/buy-sell. Prices are BEFORE the spread; sell_total applies it.
+export type BuySellInput = { weight_g: number; karat: Karat; making_charge_piasters?: number | null }
+export type BuySellDto = {
+  pure_weight_g: number
+  gram_price_piasters: number
+  gold_value_piasters: number
+  making_charge_piasters: number
+  buy_total_piasters: number
+  sell_total_piasters: number
+  spread_piasters_per_gram: number
+  is_estimate: boolean
+}
+
+// POST /calculators/break-even. purchase_price_piasters is the total paid, making charge included.
+export type BreakEvenInput = { weight_g: number; karat: Karat; purchase_price_piasters: number }
+export type BreakEvenDto = {
+  pure_weight_g: number
+  spread_piasters_per_gram: number
+  break_even_gram24_piasters: number
+  current_gram24_piasters: number
+  /** break-even minus current; positive = the price still has to rise */
+  difference_piasters: number
+  is_estimate: boolean
 }

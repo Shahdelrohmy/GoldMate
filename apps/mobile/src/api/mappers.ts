@@ -93,7 +93,7 @@ export function toZakatStatus(dto: ZakatStatusDto, language: Language): ZakatSta
       : undefined
   return {
     ...base,
-    // ratePct stays empty: the contract has no zakat rate field yet (it must come from app_settings, not from the app).
+    ratePct: dto.rate_pct,
     periodLabel: start && end ? `${start} — ${end}` : start,
     startLabel: start,
     daysRemaining: dto.days_remaining ?? undefined,

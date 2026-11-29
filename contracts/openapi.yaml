@@ -1,13 +1,24 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 0.1.0
+  version: 1.2.0
   description: |
-    DRAFT starter for Week 2. The Team Lead refines it in Week 1 and the pairs agree the details on Saturday of each week.
+    v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
     dates are ISO 8601. Every price is an estimate and the response says so.
-    Open items: the calculator request/response shapes (not defined in the Brief) and the exact
-    definitions of the 8 Vault numbers (proposed in Month1_Detailed_Tasks.md, waiting for team approval).
+    Decision: the Spread is a FIXED amount per gram of 24K gold, in piasters (stored in app_settings as
+    `default_spread_piasters_per_gram`, edited by the Admin). Source: Month1_Detailed_Tasks.md, calculations 6 and 8.
+    Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
+    unauthorized (401), forbidden (403), not_found (404), price_unavailable (404, no price row yet), no_range (404, no price range yet),
+    internal_error (500). Every endpoint except /health needs the Supabase token, so any of them can answer 401.
+    Decisions by the TL on 2026-11-29: (1) /prices/latest and /prices/history return the market price BEFORE the Spread; the Spread is applied
+    only where money is computed (Vault summary, buy-sell and break-even calculators). (2) `price_piasters` is the total paid INCLUDING the making
+    charge, so the making charge can never be more than the price. (3) buy-sell, break-even and the manual price endpoint are final as written here
+    (the TL delegated their shape; B2 and M2 may still ask for changes, and every change starts in this file).
+    Changes in 1.1.0: PATCH /vault/records/{id} takes a partial body; 404 for missing records, prices and ranges;
+    ZakatStatus gets `rate_pct`; validation rules written next to GoldRecordInput.
+    Changes in 1.2.0: the three decisions above; buy-sell and break-even return the pure weight and the spread they used.
+    Open item: consent, delete-account and export-my-data endpoints (F-05) are added in Week 3.
 servers:
   - url: http://localhost:3000
 security:
@@ -29,15 +40,36 @@ paths:
                 properties:
                   status: { type: string, example: ok }
 
+  /me:
+    get:
+      summary: Who is signed in (id and role). Also the quickest way to test a token.
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, role]
+                properties:
+                  id: { type: string, format: uuid }
+                  role: { type: string, enum: [individual, shop, admin] }
+        "401": { $ref: "#/components/responses/Error" }
+
   /prices/latest:
     get:
-      summary: Latest gold prices (estimate), after the Admin spread
+      summary: Latest gold prices (estimate), BEFORE the Admin spread
+      description: |
+        The raw market price from the newest row of `gold_prices` (API or manual). The Spread is NOT applied here.
+        404 `price_unavailable` when the table is empty.
       responses:
         "200":
           description: Latest snapshot
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PriceSnapshot" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /prices/history:
@@ -70,11 +102,39 @@ paths:
                       properties:
                         at: { type: string, format: date-time }
                         gram_price_piasters: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
+
+  /admin/prices/manual:
+    post:
+      summary: Admin only. Enter the gold price by hand (fallback when the price API is down).
+      description: |
+        Stores a new row in `gold_prices` with source "manual". `/prices/latest` always returns the newest row, API or manual.
+        Role `admin` only: other roles get 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ounce_usd, usd_egp]
+              properties:
+                ounce_usd: { type: number, minimum: 0.0001, description: "Gold price per troy ounce in USD" }
+                usd_egp: { type: number, minimum: 0.0001, description: "USD to EGP rate" }
+      responses:
+        "201":
+          description: Created. Same shape as /prices/latest.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceSnapshot" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /vault/records:
     get:
-      summary: List the signed-in user's Gold Records
+      summary: List the signed-in user's Gold Records (newest purchase first, no pagination in Month 1)
       responses:
         "200":
           description: Records
@@ -83,6 +143,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/GoldRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
     post:
       summary: Add a Gold Record (manual entry in Month 1)
@@ -97,6 +158,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GoldRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
   /vault/records/{id}:
@@ -106,43 +169,52 @@ paths:
         required: true
         schema: { type: string, format: uuid }
     get:
-      summary: Get one record
+      summary: Get one record (404 not_found also when it belongs to another user)
       responses:
         "200":
           description: Record
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GoldRecord" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
     patch:
-      summary: Update a record
+      summary: Update a record (send only the fields that change)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/GoldRecordInput" }
+            schema: { $ref: "#/components/schemas/GoldRecordUpdate" }
       responses:
         "200":
           description: Updated
           content:
             application/json:
               schema: { $ref: "#/components/schemas/GoldRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
     delete:
       summary: Delete a record
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /vault/summary:
     get:
-      summary: The 8 Vault calculations
+      summary: The 8 Vault calculations (404 price_unavailable when there is no price yet; an empty Vault returns zeros and nulls, not an error)
       responses:
         "200":
           description: Summary (all values are estimates)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VaultSummary" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /zakat/status:
@@ -154,54 +226,154 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ZakatStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /calculators/buy-sell:
     post:
-      summary: Buy/Sell calculator (shape to be agreed on Saturday of Week 2, B2 + M2)
+      summary: Buy/Sell calculator
+      description: |
+        Uses the latest price (404 `price_unavailable` if none) and the Spread from app_settings.
+        Buy total = gold value of the piece (weight x gram price of its karat) + the optional making charge.
+        Sell total = pure weight x (24K gram price - spread per gram), never below 0. The making charge is not paid back on selling.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [weight_g, karat]
+              properties:
+                weight_g: { type: number, minimum: 0.001 }
+                karat: { type: integer, enum: [24, 21, 18] }
+                making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true }
       responses:
         "200":
-          description: Result
+          description: Result (estimate)
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                required: [pure_weight_g, gram_price_piasters, gold_value_piasters, making_charge_piasters, buy_total_piasters, sell_total_piasters, spread_piasters_per_gram, is_estimate]
+                properties:
+                  pure_weight_g: { type: number, description: "24K equivalent of the entered weight" }
+                  gram_price_piasters: { type: integer, format: int64, description: "Market price per gram of the chosen karat (before the spread)" }
+                  gold_value_piasters: { type: integer, format: int64, description: "weight x gram price of the karat" }
+                  making_charge_piasters: { type: integer, format: int64, description: "The making charge that was sent, or 0" }
+                  buy_total_piasters: { type: integer, format: int64, description: "gold value + making charge" }
+                  sell_total_piasters: { type: integer, format: int64 }
+                  spread_piasters_per_gram: { type: integer, format: int64, description: "Admin spread, piasters per gram of 24K" }
+                  is_estimate: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /calculators/break-even:
     post:
-      summary: Break-even calculator (shape to be agreed on Saturday of Week 2, B2 + M2)
+      summary: Break-even calculator for one purchase
+      description: |
+        The 24K gram price at which selling (after the spread) returns the purchase price.
+        Formula: purchase price / pure weight + spread per gram. `purchase_price_piasters` is the total paid, making charge included.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [weight_g, karat, purchase_price_piasters]
+              properties:
+                weight_g: { type: number, minimum: 0.001 }
+                karat: { type: integer, enum: [24, 21, 18] }
+                purchase_price_piasters: { type: integer, format: int64, minimum: 0 }
       responses:
         "200":
-          description: Result
+          description: Result (estimate)
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                required: [pure_weight_g, spread_piasters_per_gram, break_even_gram24_piasters, current_gram24_piasters, difference_piasters, is_estimate]
+                properties:
+                  pure_weight_g: { type: number }
+                  spread_piasters_per_gram: { type: integer, format: int64 }
+                  break_even_gram24_piasters: { type: integer, format: int64 }
+                  current_gram24_piasters: { type: integer, format: int64 }
+                  difference_piasters: { type: integer, format: int64, description: "break-even minus current; positive = the price still has to rise" }
+                  is_estimate: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /calculators/making-charge:
     post:
-      summary: Making Charges calculator (shape to be agreed on Saturday of Week 2, B2 + M2)
+      summary: Making Charges calculator (matches what the mobile screen already sends and shows)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [weight_g, karat, total_price_piasters]
+              properties:
+                weight_g: { type: number, minimum: 0.001 }
+                karat: { type: integer, enum: [24, 21, 18] }
+                total_price_piasters: { type: integer, format: int64, minimum: 0 }
       responses:
         "200":
-          description: Result
+          description: Result (estimate). total_making is never negative.
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                required: [gold_value_piasters, total_making_piasters, making_per_gram_piasters, is_estimate]
+                properties:
+                  gold_value_piasters: { type: integer, format: int64 }
+                  total_making_piasters: { type: integer, format: int64 }
+                  making_per_gram_piasters: { type: integer, format: int64 }
+                  is_estimate: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /price-check:
+    post:
+      summary: Price Reasonableness Check (coins and bars only, F-16). Calculation, not AI.
+      description: |
+        Compares the making charge percentage with the usual range for the same type and weight (table `price_ranges`).
+        Returns 404 `no_range` when no range exists for that type and weight yet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [piece_type, karat, weight_g, total_price_piasters]
+              properties:
+                piece_type: { type: string, enum: [coin, bar] }
+                karat: { type: integer, enum: [24, 21, 18] }
+                weight_g: { type: number, minimum: 0.001 }
+                total_price_piasters: { type: integer, format: int64, minimum: 0 }
+                making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true, description: "If omitted, it is computed as price minus gold value" }
+      responses:
+        "200":
+          description: Result (not a judgment on the shop)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, making_pct, range_min_pct, range_max_pct]
+                properties:
+                  status: { type: string, enum: [ok, high, low], description: "ok = reasonable, high = higher than usual, low = much lower than usual (double-check karat and weight)" }
+                  making_pct: { type: number }
+                  range_min_pct: { type: number }
+                  range_max_pct: { type: number }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
 components:
@@ -215,6 +387,26 @@ components:
   responses:
     Error:
       description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BadRequest:
+      description: Invalid input (code validation_failed or invalid_json)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: Missing, invalid or expired token (code unauthorized)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: The role is not allowed (code forbidden)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found (code not_found, price_unavailable or no_range)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -251,7 +443,25 @@ components:
 
     GoldRecordInput:
       type: object
+      description: |
+        Validation (zod on the server, same rules on the form): weight_g > 0 with at most 3 decimals, price_piasters >= 0,
+        making_charge_piasters >= 0 and not more than price_piasters (the price already includes it), karat 24/21/18, purchased_on a real date.
+        `source` is never sent by the app: manual entry always stores "manual".
       required: [piece_type, karat, weight_g, price_piasters, purchased_on]
+      properties:
+        piece_type: { type: string, enum: [coin, bar, jewelry] }
+        karat: { type: integer, enum: [24, 21, 18] }
+        weight_g: { type: number, minimum: 0.001 }
+        price_piasters: { type: integer, format: int64, minimum: 0, description: "Total paid, INCLUDING the making charge" }
+        making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true, description: "The part of price_piasters that was making charge; never more than price_piasters" }
+        purchased_on: { type: string, format: date }
+        shop_name: { type: string, nullable: true }
+        invoice_image_path: { type: string, nullable: true }
+
+    GoldRecordUpdate:
+      type: object
+      description: Same fields as GoldRecordInput, all optional. At least one field is required.
+      minProperties: 1
       properties:
         piece_type: { type: string, enum: [coin, bar, jewelry] }
         karat: { type: integer, enum: [24, 21, 18] }
@@ -274,7 +484,10 @@ components:
 
     VaultSummary:
       type: object
-      description: The 8 calculations. Definitions are proposed, pending team approval.
+      description: |
+        The 8 calculations (definitions: Month1_Detailed_Tasks.md, implemented in services/api/src/domain/vault.ts).
+        The spread is a fixed amount per gram of 24K in piasters: selling value = pure weight x (24K gram price - spread),
+        break-even = total invested / pure weight + spread.
       required:
         - total_weight_g
         - pure_weight_g
@@ -293,7 +506,8 @@ components:
         current_value_piasters: { type: integer, format: int64 }
         selling_value_piasters: { type: integer, format: int64, description: "After the Admin spread" }
         profit_loss_piasters: { type: integer, format: int64 }
-        break_even_price_per_gram_piasters: { type: integer, format: int64, nullable: true }
+        break_even_price_per_gram_piasters: { type: integer, format: int64, nullable: true, description: "24K gram price at which the selling value equals the invested amount" }
+        return_pct: { type: number, nullable: true, description: "Profit/loss as % of the invested amount; null when nothing is invested" }
         is_estimate: { type: boolean, example: true }
 
     ZakatStatus:
@@ -302,6 +516,7 @@ components:
       properties:
         pure_weight_g: { type: number }
         nisab_g: { type: number, description: "From app_settings (85)" }
+        rate_pct: { type: number, description: "Zakat rate in percent, from app_settings (2.5). The app shows it and never hard-codes it." }
         above_nisab: { type: boolean }
         hawl_start_gregorian: { type: string, format: date, nullable: true }
         hawl_start_hijri: { type: string, nullable: true, example: "1448-05-12" }
