@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -11,10 +11,14 @@ info:
     Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
     unauthorized (401), forbidden (403), not_found (404), price_unavailable (404, no price row yet), no_range (404, no price range yet),
     internal_error (500). Every endpoint except /health needs the Supabase token, so any of them can answer 401.
+    Decisions by the TL on 2026-11-29: (1) /prices/latest and /prices/history return the market price BEFORE the Spread; the Spread is applied
+    only where money is computed (Vault summary, buy-sell and break-even calculators). (2) `price_piasters` is the total paid INCLUDING the making
+    charge, so the making charge can never be more than the price. (3) buy-sell, break-even and the manual price endpoint are final as written here
+    (the TL delegated their shape; B2 and M2 may still ask for changes, and every change starts in this file).
     Changes in 1.1.0: PATCH /vault/records/{id} takes a partial body; 404 for missing records, prices and ranges;
     ZakatStatus gets `rate_pct`; validation rules written next to GoldRecordInput.
-    Open items: (1) the buy-sell and break-even calculator shapes and the manual price endpoint are PROPOSED,
-    B2 + M2 confirm them on Saturday of Week 2; (2) consent, delete-account and export-my-data endpoints (F-05) are added in Week 3.
+    Changes in 1.2.0: the three decisions above; buy-sell and break-even return the pure weight and the spread they used.
+    Open item: consent, delete-account and export-my-data endpoints (F-05) are added in Week 3.
 servers:
   - url: http://localhost:3000
 security:
@@ -54,7 +58,10 @@ paths:
 
   /prices/latest:
     get:
-      summary: Latest gold prices (estimate), after the Admin spread
+      summary: Latest gold prices (estimate), BEFORE the Admin spread
+      description: |
+        The raw market price from the newest row of `gold_prices` (API or manual). The Spread is NOT applied here.
+        404 `price_unavailable` when the table is empty.
       responses:
         "200":
           description: Latest snapshot
@@ -101,7 +108,7 @@ paths:
 
   /admin/prices/manual:
     post:
-      summary: Admin only. Enter the gold price by hand (fallback when the price API is down). PROPOSED, B2 confirms.
+      summary: Admin only. Enter the gold price by hand (fallback when the price API is down).
       description: |
         Stores a new row in `gold_prices` with source "manual". `/prices/latest` always returns the newest row, API or manual.
         Role `admin` only: other roles get 403.
@@ -225,10 +232,11 @@ paths:
 
   /calculators/buy-sell:
     post:
-      summary: Buy/Sell calculator (PROPOSED shape, B2 + M2 confirm)
+      summary: Buy/Sell calculator
       description: |
-        Buy total = pure weight x 24K gram price + optional making charge.
-        Sell total = pure weight x (24K gram price - spread per gram).
+        Uses the latest price (404 `price_unavailable` if none) and the Spread from app_settings.
+        Buy total = gold value of the piece (weight x gram price of its karat) + the optional making charge.
+        Sell total = pure weight x (24K gram price - spread per gram), never below 0. The making charge is not paid back on selling.
       requestBody:
         required: true
         content:
@@ -247,10 +255,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [gram_price_piasters, buy_total_piasters, sell_total_piasters, spread_piasters_per_gram, is_estimate]
+                required: [pure_weight_g, gram_price_piasters, gold_value_piasters, making_charge_piasters, buy_total_piasters, sell_total_piasters, spread_piasters_per_gram, is_estimate]
                 properties:
-                  gram_price_piasters: { type: integer, format: int64, description: "Price per gram of the chosen karat" }
-                  buy_total_piasters: { type: integer, format: int64 }
+                  pure_weight_g: { type: number, description: "24K equivalent of the entered weight" }
+                  gram_price_piasters: { type: integer, format: int64, description: "Market price per gram of the chosen karat (before the spread)" }
+                  gold_value_piasters: { type: integer, format: int64, description: "weight x gram price of the karat" }
+                  making_charge_piasters: { type: integer, format: int64, description: "The making charge that was sent, or 0" }
+                  buy_total_piasters: { type: integer, format: int64, description: "gold value + making charge" }
                   sell_total_piasters: { type: integer, format: int64 }
                   spread_piasters_per_gram: { type: integer, format: int64, description: "Admin spread, piasters per gram of 24K" }
                   is_estimate: { type: boolean, example: true }
@@ -261,10 +272,10 @@ paths:
 
   /calculators/break-even:
     post:
-      summary: Break-even calculator for one purchase (PROPOSED shape, B2 + M2 confirm)
+      summary: Break-even calculator for one purchase
       description: |
         The 24K gram price at which selling (after the spread) returns the purchase price.
-        Formula: purchase price / pure weight + spread per gram.
+        Formula: purchase price / pure weight + spread per gram. `purchase_price_piasters` is the total paid, making charge included.
       requestBody:
         required: true
         content:
@@ -283,8 +294,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [break_even_gram24_piasters, current_gram24_piasters, difference_piasters, is_estimate]
+                required: [pure_weight_g, spread_piasters_per_gram, break_even_gram24_piasters, current_gram24_piasters, difference_piasters, is_estimate]
                 properties:
+                  pure_weight_g: { type: number }
+                  spread_piasters_per_gram: { type: integer, format: int64 }
                   break_even_gram24_piasters: { type: integer, format: int64 }
                   current_gram24_piasters: { type: integer, format: int64 }
                   difference_piasters: { type: integer, format: int64, description: "break-even minus current; positive = the price still has to rise" }
@@ -432,15 +445,15 @@ components:
       type: object
       description: |
         Validation (zod on the server, same rules on the form): weight_g > 0 with at most 3 decimals, price_piasters >= 0,
-        making_charge_piasters >= 0 and not more than price_piasters, karat 24/21/18, purchased_on a real date.
+        making_charge_piasters >= 0 and not more than price_piasters (the price already includes it), karat 24/21/18, purchased_on a real date.
         `source` is never sent by the app: manual entry always stores "manual".
       required: [piece_type, karat, weight_g, price_piasters, purchased_on]
       properties:
         piece_type: { type: string, enum: [coin, bar, jewelry] }
         karat: { type: integer, enum: [24, 21, 18] }
         weight_g: { type: number, minimum: 0.001 }
-        price_piasters: { type: integer, format: int64, minimum: 0 }
-        making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true }
+        price_piasters: { type: integer, format: int64, minimum: 0, description: "Total paid, INCLUDING the making charge" }
+        making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true, description: "The part of price_piasters that was making charge; never more than price_piasters" }
         purchased_on: { type: string, format: date }
         shop_name: { type: string, nullable: true }
         invoice_image_path: { type: string, nullable: true }
