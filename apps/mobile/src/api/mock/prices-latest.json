@@ -1,0 +1,8 @@
+{
+  "fetched_at": "2026-11-28T08:42:00Z",
+  "ounce_usd": 2657.4,
+  "usd_egp": 50.68,
+  "gram_price_piasters": { "24": 533100, "21": 466500, "18": 399900 },
+  "source": "api",
+  "is_estimate": true
+}
