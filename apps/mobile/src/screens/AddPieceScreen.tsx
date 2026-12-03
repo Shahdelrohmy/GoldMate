@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { Button, Card, Icon, Input, OptionChips, Screen, ScreenHeader, Text, UtilityActions } from '../components'
+import { Button, Card, DateField, Icon, Input, OptionChips, Screen, ScreenHeader, Text, UtilityActions, toIsoDate } from '../components'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { Karat, NewPieceInput, PieceType } from '../types'
@@ -23,7 +23,7 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
   const [weight, setWeight] = useState('')
   const [price, setPrice] = useState('')
   const [making, setMaking] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => toIsoDate(new Date()))
   const [shop, setShop] = useState('')
   const [errors, setErrors] = useState<PieceFormErrors>({})
   const [saved, setSaved] = useState(false)
@@ -95,7 +95,7 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
           <Input label={t('weight')} placeholder={t('weightPlaceholder')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" suffix={t('gram')} error={err(errors.weight)} />
           <Input label={t('purchasePrice')} placeholder={t('pricePlaceholder')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix={t('egp')} error={err(errors.price)} />
           <Input label={t('makingCharge')} placeholder={t('makingPlaceholder')} value={making} onChangeText={setMaking} keyboardType="decimal-pad" suffix={t('egp')} error={err(errors.making)} />
-          <Input label={t('purchaseDate')} placeholder={t('dateHint')} value={date} onChangeText={setDate} keyboardType="numbers-and-punctuation" forceLTR maxLength={10} error={err(errors.date)} />
+          <DateField label={t('purchaseDate')} value={date} onChange={setDate} error={err(errors.date)} />
           <Input label={t('shopName')} placeholder={t('shopPlaceholder')} value={shop} onChangeText={setShop} />
         </View>
 

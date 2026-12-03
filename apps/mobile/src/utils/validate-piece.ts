@@ -22,7 +22,12 @@ function isRealDate(text: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
 }
 
-export function validatePiece(raw: PieceFormValues, today = new Date().toISOString().slice(0, 10)): PieceFormErrors {
+function localToday(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function validatePiece(raw: PieceFormValues, today = localToday()): PieceFormErrors {
   const errors: PieceFormErrors = {}
   const values: PieceFormValues = { weight: normalizeDigits(raw.weight), price: normalizeDigits(raw.price), making: normalizeDigits(raw.making), date: normalizeDigits(raw.date) }
 
