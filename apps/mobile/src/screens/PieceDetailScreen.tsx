@@ -4,6 +4,7 @@ import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { PieceSource, VaultPiece, ViewStatus } from '../types'
 import { formatNumber } from '../utils/format'
+import { localizeDigits, toDisplayDate } from '../utils/validate-piece'
 
 type PieceDetailScreenProps = {
   status: ViewStatus
@@ -47,7 +48,7 @@ export function PieceDetailScreen({ status, piece, onBack, onRetry }: PieceDetai
     { label: t('weight'), value: t('weightValue', { value: formatNumber(piece.weightG, language, weightDigits) }) },
     { label: t('purchasePrice'), value: money(piece.price), hint: t('priceIncludesMaking') },
     { label: t('makingCharge'), value: piece.makingCharge != null ? money(piece.makingCharge) : t('notProvided') },
-    { label: t('purchaseDate'), value: piece.date },
+    { label: t('purchaseDate'), value: localizeDigits(toDisplayDate(piece.date), language) },
     { label: t('shopName'), value: piece.shopName ?? t('notProvided') },
   ]
 
