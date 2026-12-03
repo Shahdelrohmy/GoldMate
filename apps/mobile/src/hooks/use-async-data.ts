@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ViewStatus } from '../types'
 
 // Runs one async call and turns it into the 4 states the screens understand (ready / loading / error / empty).
+// The loading skeleton is shown only while there is NOTHING to show yet. Later reloads (coming back to the screen,
+// changing the chart range, pull to refresh) keep the old data on screen and update it quietly: no flicker.
 export function useAsyncData<T>(load: () => Promise<T>, deps: unknown[], isEmpty?: (data: T) => boolean) {
   const [data, setData] = useState<T>()
   const [status, setStatus] = useState<ViewStatus>('loading')
   const [refreshing, setRefreshing] = useState(false)
+  const hasData = useRef(false)
 
   const run = useCallback(async (silent: boolean) => {
-    if (silent) setRefreshing(true)
+    if (silent || hasData.current) setRefreshing(true)
     else setStatus('loading')
     try {
       const result = await load()
+      hasData.current = true
       setData(result)
       setStatus(isEmpty?.(result) ? 'empty' : 'ready')
     } catch {
+      hasData.current = false
       setStatus('error')
     } finally {
       setRefreshing(false)
