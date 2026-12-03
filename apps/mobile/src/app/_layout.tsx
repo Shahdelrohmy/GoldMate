@@ -1,5 +1,7 @@
-import { Stack } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router'
+import * as SystemUI from 'expo-system-ui'
+import { useEffect, useMemo, useState } from 'react'
+import { Platform } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '../features/auth/AuthProvider'
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingProvider'
@@ -11,16 +13,29 @@ function Routes() {
   const { ready: authReady, signedIn } = useAuth()
   const { ready: onboardingReady, done } = useOnboarding()
   const [i18nLoaded, setI18nLoaded] = useState(false)
-  const { colors } = useTheme()
+  const { colors, mode } = useTheme()
 
   useEffect(() => {
     i18nReady.then(() => setI18nLoaded(true))
   }, [])
 
+  // The navigator has its own colors (light by default) that show behind screens while they move.
+  // Use the app colors there too, and paint the window behind everything, so no white flash appears between pages.
+  const navigationTheme = useMemo(() => {
+    const base = mode === 'dark' ? DarkTheme : DefaultTheme
+    return { ...base, colors: { ...base.colors, background: colors.bg, card: colors.card, border: colors.border, text: colors.text, primary: colors.gold } }
+  }, [mode, colors])
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {})
+    if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.style.backgroundColor = colors.bg
+  }, [colors.bg])
+
   if (!authReady || !onboardingReady || !i18nLoaded) return null
 
   // contentStyle: without our own background the stack shows a light default for a moment while moving between screens.
   return (
+    <NavigationThemeProvider value={navigationTheme}>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
       <Stack.Protected guard={!done}>
         <Stack.Screen name="onboarding" />
@@ -36,6 +51,7 @@ function Routes() {
         <Stack.Screen name="price-check" />
       </Stack.Protected>
     </Stack>
+    </NavigationThemeProvider>
   )
 }
 
