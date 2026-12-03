@@ -39,12 +39,14 @@ export function PieceDetailScreen({ status, piece, onBack, onRetry }: PieceDetai
     )
   }
 
+  // Show only the decimals the user typed (max 3): 12.4 not 12.400.
+  const weightDigits = Math.min((String(piece.weightG).split('.')[1] ?? '').length, 3)
+
   const rows: { label: string; value: string; hint?: string }[] = [
     { label: t('karat'), value: t('karatLabel', { karat: formatNumber(piece.karat, language) }) },
-    { label: t('weight'), value: t('weightValue', { value: formatNumber(piece.weightG, language, 3) }) },
+    { label: t('weight'), value: t('weightValue', { value: formatNumber(piece.weightG, language, weightDigits) }) },
     { label: t('purchasePrice'), value: money(piece.price), hint: t('priceIncludesMaking') },
     { label: t('makingCharge'), value: piece.makingCharge != null ? money(piece.makingCharge) : t('notProvided') },
-    // The date is a raw "YYYY-MM-DD": keep it left-to-right so it reads the same in Arabic.
     { label: t('purchaseDate'), value: piece.date },
     { label: t('shopName'), value: piece.shopName ?? t('notProvided') },
   ]
@@ -80,7 +82,7 @@ export function PieceDetailScreen({ status, piece, onBack, onRetry }: PieceDetai
             <Text variant="caption" tone="muted">
               {row.label}
             </Text>
-            <Text variant="body" weight="semibold" style={row.label === t('purchaseDate') ? { writingDirection: 'ltr', textAlign: 'auto' } : undefined}>
+            <Text variant="body" weight="semibold">
               {row.value}
             </Text>
             {row.hint ? (

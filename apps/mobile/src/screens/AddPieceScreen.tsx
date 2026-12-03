@@ -4,7 +4,7 @@ import { Button, Card, Icon, Input, OptionChips, Screen, ScreenHeader, Text, Uti
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { Karat, NewPieceInput, PieceType } from '../types'
-import { toNumber, validatePiece, type PieceFormErrors } from '../utils/validate-piece'
+import { normalizeDigits, toNumber, validatePiece, type PieceFormErrors } from '../utils/validate-piece'
 
 type AddPieceScreenProps = {
   onBack: () => void
@@ -46,7 +46,7 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
         weightG: toNumber(weight),
         price: toNumber(price),
         makingCharge: making.trim() ? toNumber(making) : undefined,
-        date: date.trim(),
+        date: normalizeDigits(date),
         shopName: shop.trim() || undefined,
       })
       setSaved(true)

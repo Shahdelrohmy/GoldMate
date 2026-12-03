@@ -110,7 +110,7 @@
   "errEmailInvalid": "Enter a valid email address",
   "errPasswordShort": "Password must be at least 8 characters",
   "errPriceRequired": "Enter a valid price",
-  "dateHint": "YYYY-MM-DD",
+  "dateHint": "YYYY-MM-DD, e.g. 2026-12-03",
   "updatedAt": "Updated {{time}}",
   "money": "EGP {{value}}",
   "moneyPerGram": "EGP {{value}}/g",

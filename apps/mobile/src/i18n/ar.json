@@ -110,7 +110,7 @@
   "errEmailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا",
   "errPasswordShort": "كلمة المرور لا تقل عن ٨ أحرف",
   "errPriceRequired": "أدخل سعرًا صحيحًا",
-  "dateHint": "السنة-الشهر-اليوم",
+  "dateHint": "السنة-الشهر-اليوم، مثال 2026-12-03",
   "updatedAt": "آخر تحديث {{time}}",
   "money": "{{value}} ج.م",
   "moneyPerGram": "{{value}} ج.م/جم",

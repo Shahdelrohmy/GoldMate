@@ -3,7 +3,17 @@
 export type PieceFormValues = { weight: string; price: string; making: string; date: string }
 export type PieceFormErrors = Partial<Record<keyof PieceFormValues, string>>
 
-export const toNumber = (text: string) => Number(text.trim().replace(',', '.'))
+// Arabic keyboards type ٠-٩ and the Arabic decimal mark ٫. Convert them so "١٢٫٥" is read as 12.5.
+export function normalizeDigits(text: string): string {
+  return text
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/٫/g, '.')
+    .replace(/٬/g, '')
+    .trim()
+}
+
+export const toNumber = (text: string) => Number(normalizeDigits(text).replace(',', '.'))
 
 function isRealDate(text: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false
@@ -12,8 +22,9 @@ function isRealDate(text: string): boolean {
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
 }
 
-export function validatePiece(values: PieceFormValues, today = new Date().toISOString().slice(0, 10)): PieceFormErrors {
+export function validatePiece(raw: PieceFormValues, today = new Date().toISOString().slice(0, 10)): PieceFormErrors {
   const errors: PieceFormErrors = {}
+  const values: PieceFormValues = { weight: normalizeDigits(raw.weight), price: normalizeDigits(raw.price), making: normalizeDigits(raw.making), date: normalizeDigits(raw.date) }
 
   const weight = toNumber(values.weight)
   if (!values.weight.trim() || !Number.isFinite(weight) || weight <= 0) errors.weight = 'requiredError'
