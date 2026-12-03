@@ -1,8 +1,13 @@
 import { z } from 'zod'
 import type { GoldRecord, GoldRecordFields, VaultRepo } from '../db/vault.js'
+import { gramPrice24Piasters } from '../domain/gold.js'
+import { computeVaultSummary } from '../domain/vault.js'
 import { AppError } from '../middleware/error.js'
 
-// Vault business rules (F-08). HTTP lives in routes/, queries in db/.
+// Vault business rules (F-08, F-13). HTTP lives in routes/, queries in db/, formulas in domain/.
+
+/** app_settings key of the Spread: a fixed amount per gram of 24K, in piasters. Edited by the Admin. */
+export const SPREAD_SETTING_KEY = 'default_spread_piasters_per_gram'
 
 const recordNotFound = () => new AppError(404, 'not_found', 'Gold record not found')
 
@@ -63,4 +68,40 @@ export async function updateRecord(
 export async function deleteRecord(repo: VaultRepo, ownerId: string, id: string): Promise<void> {
   assertRecordId(id)
   if (!(await repo.remove(ownerId, id))) throw recordNotFound()
+}
+
+/** The 8 Vault numbers, in the VaultSummary shape of contracts/openapi.yaml. */
+export async function getSummary(repo: VaultRepo, ownerId: string) {
+  const [records, price, setting] = await Promise.all([
+    repo.list(ownerId),
+    repo.latestPrice(),
+    repo.setting(SPREAD_SETTING_KEY),
+  ])
+  if (!price) throw new AppError(404, 'price_unavailable', 'No price data available')
+
+  // Never guess a Spread: without the Admin value the selling numbers would be wrong.
+  const spread = z.int().min(0).safeParse(setting)
+  if (!spread.success) {
+    console.error(`app_settings.${SPREAD_SETTING_KEY} is missing or not a whole number of piasters`)
+    throw new AppError(500, 'internal_error', 'Something went wrong')
+  }
+
+  const summary = computeVaultSummary(
+    records.map((r) => ({ weightG: r.weight_g, karat: r.karat, pricePiasters: r.price_piasters })),
+    gramPrice24Piasters(price.ounceUsd, price.usdEgp),
+    spread.data,
+  )
+
+  return {
+    total_weight_g: summary.totalWeightG,
+    pure_weight_g: summary.pureWeightG,
+    total_invested_piasters: summary.totalInvestedPiasters,
+    average_cost_per_gram_piasters: summary.averageCostPerGramPiasters,
+    current_value_piasters: summary.currentValuePiasters,
+    selling_value_piasters: summary.sellingValuePiasters,
+    profit_loss_piasters: summary.profitLossPiasters,
+    break_even_price_per_gram_piasters: summary.breakEvenPricePerGramPiasters,
+    return_pct: summary.returnPct,
+    is_estimate: true,
+  }
 }

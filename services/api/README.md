@@ -20,9 +20,9 @@ src/server.ts       reads env, connects Supabase, listens
 src/config/         env validation (zod)
 src/middleware/     requireAuth (Supabase token), requireRole, error handler
 src/routes/         HTTP only: parse, call a service, send JSON
-src/services/       business logic (auth verifier today; prices, vault, zakat next)
+src/services/       business logic (auth verifier, vault; prices, zakat next)
 src/domain/         PURE formulas with tests: gold.ts, vault.ts (the 8 numbers)
-src/db/             Supabase client
+src/db/             Supabase client and queries
 tests/              vitest + supertest
 ```
 
@@ -43,3 +43,9 @@ is empty, an Admin-set Spread is kept). Never run it against a real project. Dat
 `tests/rls.test.ts` runs the real migrations on an in-memory Postgres (PGlite) with a small Supabase stand-in
 (`tests/rls/supabase-stub.sql`), so it runs in CI without secrets. `npm run check:rls` repeats the main checks on the
 real development project with two temporary users that are deleted at the end.
+
+## Try the Vault with Bruno (F-08, F-13)
+
+Open the folder `bruno/` in Bruno, pick the `local` environment, set `supabaseUrl`, `email` and the secrets
+(`publishableKey`, `password`, `otherPassword`), start the API with `npm run dev`, then run the requests in order.
+Use a development project only. Hand-calculated check of the 8 numbers: `../../docs/F-13-manual-check.md`.

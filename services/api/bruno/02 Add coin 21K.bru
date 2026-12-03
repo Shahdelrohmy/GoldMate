@@ -1,0 +1,31 @@
+meta {
+  name: Add coin 21K
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/vault/records
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "piece_type": "coin",
+    "karat": 21,
+    "weight_g": 8,
+    "price_piasters": 4500000,
+    "purchased_on": "2026-11-01"
+  }
+}
+
+script:post-response {
+  bru.setVar("recordId", res.body.id);
+}
+
+tests {
+  test("status 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}

@@ -1,0 +1,17 @@
+meta {
+  name: List records
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/vault/records
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

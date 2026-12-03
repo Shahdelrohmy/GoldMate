@@ -1,0 +1,27 @@
+meta {
+  name: Invalid input
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/vault/records
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "piece_type": "coin",
+    "karat": 22,
+    "weight_g": 8,
+    "price_piasters": 1,
+    "purchased_on": "2026-11-01"
+  }
+}
+
+tests {
+  test("status 400", function() {
+    expect(res.status).to.equal(400);
+  });
+}

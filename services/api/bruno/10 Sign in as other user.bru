@@ -1,0 +1,32 @@
+meta {
+  name: Sign in as other user
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{supabaseUrl}}/auth/v1/token?grant_type=password
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{otherEmail}}",
+    "password": "{{otherPassword}}"
+  }
+}
+
+headers {
+  apikey: {{publishableKey}}
+}
+
+script:post-response {
+  bru.setVar("otherToken", res.body.access_token);
+}
+
+tests {
+  test("signed in", function() {
+    expect(res.status).to.equal(200);
+  });
+}

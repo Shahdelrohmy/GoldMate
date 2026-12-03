@@ -1,0 +1,21 @@
+meta {
+  name: Other user cannot read it
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/vault/records/{{recordId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{otherToken}}
+}
+
+tests {
+  test("status 404", function() {
+    expect(res.status).to.equal(404);
+  });
+}

@@ -1,0 +1,26 @@
+meta {
+  name: Update record
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{baseUrl}}/vault/records/{{recordId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "shop_name": "Demo Shop"
+  }
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  test("shop changed", function() {
+    expect(res.body.shop_name).to.equal("Demo Shop");
+  });
+}

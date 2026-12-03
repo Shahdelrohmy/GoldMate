@@ -1,4 +1,7 @@
 import { goldValuePiasters, gramPrice24Piasters, type Karat } from '../src/domain/gold.js'
+import { SPREAD_SETTING_KEY } from '../src/services/vault.js'
+
+export { SPREAD_SETTING_KEY }
 
 // Builds the synthetic demo data used by scripts/seed.ts. Pure: no database, no clock (the caller passes `now`).
 // EVERYTHING here is fake and only for development. None of these numbers is a real price or a real purchase.
@@ -6,8 +9,6 @@ import { goldValuePiasters, gramPrice24Piasters, type Karat } from '../src/domai
 export const DEMO_INDIVIDUAL_EMAIL = 'demo.user@goldmate.test'
 export const DEMO_ADMIN_EMAIL = 'demo.admin@goldmate.test'
 
-/** app_settings key for the default Spread: a fixed amount per gram, in piasters (Month1_Detailed_Tasks.md, calculations 6 and 8). */
-export const SPREAD_SETTING_KEY = 'default_spread_piasters_per_gram'
 /** DEMO value only. The Admin must set the real Spread. */
 export const DEMO_SPREAD_PIASTERS_PER_GRAM = 3000
 

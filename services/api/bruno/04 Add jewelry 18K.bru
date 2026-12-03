@@ -1,0 +1,27 @@
+meta {
+  name: Add jewelry 18K
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/vault/records
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "piece_type": "jewelry",
+    "karat": 18,
+    "weight_g": 12,
+    "price_piasters": 6000000,
+    "purchased_on": "2026-11-03"
+  }
+}
+
+tests {
+  test("status 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}

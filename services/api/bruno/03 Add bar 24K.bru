@@ -1,0 +1,27 @@
+meta {
+  name: Add bar 24K
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/vault/records
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "piece_type": "bar",
+    "karat": 24,
+    "weight_g": 10,
+    "price_piasters": 6200000,
+    "purchased_on": "2026-11-02"
+  }
+}
+
+tests {
+  test("status 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}
