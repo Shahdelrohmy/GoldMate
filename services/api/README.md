@@ -8,6 +8,7 @@ npm install
 npm run dev              # http://localhost:3000/health
 npm test                 # vitest
 npm run typecheck        # tsc --noEmit
+npm run check:rls        # F-01 on the real DEV project: sign-up + user A cannot see user B
 npm run seed             # fake demo users, prices and 10 gold records (DEV project only, see below)
 ```
 
@@ -36,3 +37,9 @@ Try auth: sign in from the app (or Supabase dashboard), then
 `demo.admin@goldmate.test`, same password from `SEED_DEMO_PASSWORD`), 30 days of fake prices, 10 gold records for the
 demo user, and a DEMO default Spread. Running it again is safe (records are replaced, prices are added only if the table
 is empty, an Admin-set Spread is kept). Never run it against a real project. Data builder: `scripts/seed-data.ts`.
+
+## RLS tests (F-01)
+
+`tests/rls.test.ts` runs the real migrations on an in-memory Postgres (PGlite) with a small Supabase stand-in
+(`tests/rls/supabase-stub.sql`), so it runs in CI without secrets. `npm run check:rls` repeats the main checks on the
+real development project with two temporary users that are deleted at the end.
