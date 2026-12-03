@@ -10,12 +10,13 @@ type VaultScreenProps = {
   summary?: VaultSummary
   pieces: VaultPiece[]
   onAdd: () => void
+  onOpenPiece: (id: string) => void
   onRetry?: () => void
 }
 
 type Metric = { label: string; value: string; hint?: string; tone?: 'default' | 'profit' | 'loss' }
 
-export function VaultScreen({ status, summary, pieces, onAdd, onRetry }: VaultScreenProps) {
+export function VaultScreen({ status, summary, pieces, onAdd, onOpenPiece, onRetry }: VaultScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius, layout, shadows } = useTheme()
   const money = (value: number) => t('money', { value: formatNumber(value, language) })
@@ -114,7 +115,13 @@ export function VaultScreen({ status, summary, pieces, onAdd, onRetry }: VaultSc
           </View>
           <View style={{ gap: spacing[3], paddingBottom: spacing[12] * 2 }}>
             {pieces.map((piece) => (
-              <Card key={piece.id} flat style={{ padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
+              <Pressable
+                key={piece.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${typeLabel[piece.type]} ${weight(piece.weightG)}. ${t('viewPiece')}`}
+                onPress={() => onOpenPiece(piece.id)}
+              >
+              <Card flat style={{ padding: spacing[3], flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
                 <View
                   style={{
                     width: layout.touchTarget,
@@ -141,6 +148,7 @@ export function VaultScreen({ status, summary, pieces, onAdd, onRetry }: VaultSc
                 </View>
                 <Text variant="label">{money(piece.price)}</Text>
               </Card>
+              </Pressable>
             ))}
           </View>
         </>

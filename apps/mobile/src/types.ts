@@ -22,6 +22,11 @@ export type VaultPiece = {
   karat: Karat
   price: number
   source: PieceSource
+  /** Part of `price` that was making charge (EGP). Absent when the user did not enter it. */
+  makingCharge?: number
+  /** Purchase date, "YYYY-MM-DD". */
+  date: string
+  shopName?: string
 }
 
 export type VaultSummary = {

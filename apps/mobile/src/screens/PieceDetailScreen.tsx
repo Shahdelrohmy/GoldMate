@@ -1,0 +1,96 @@
+import { View } from 'react-native'
+import { Badge, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
+import { useLanguage } from '../i18n'
+import { useTheme } from '../theme'
+import type { PieceSource, VaultPiece, ViewStatus } from '../types'
+import { formatNumber } from '../utils/format'
+
+type PieceDetailScreenProps = {
+  status: ViewStatus
+  piece?: VaultPiece
+  onBack: () => void
+  onRetry?: () => void
+}
+
+// F-09: one Gold Record, read-only. Shows exactly what the user entered, no gold math here (the Backend does the math).
+export function PieceDetailScreen({ status, piece, onBack, onRetry }: PieceDetailScreenProps) {
+  const { t, language } = useLanguage()
+  const { colors, spacing, radius, layout } = useTheme()
+  const money = (value: number) => t('money', { value: formatNumber(value, language, 2) })
+  const typeLabel = { coin: t('coin'), bar: t('bar'), jewelry: t('jewelry') }
+  const typeIcon: Record<VaultPiece['type'], IconName> = { coin: 'coin', bar: 'bar', jewelry: 'jewelry' }
+  const sourceLabel: Record<PieceSource, string> = { verified: t('shopVerified'), ai: t('aiReviewed'), manual: t('manual') }
+
+  const header = <ScreenHeader title={t('pieceDetails')} onBack={onBack} backLabel={t('back')} actions={<UtilityActions />} />
+
+  if (status === 'loading' || status === 'error' || status === 'empty' || !piece) {
+    return (
+      <Screen>
+        {header}
+        <StatePanel
+          kind={status === 'loading' ? 'loading' : status === 'error' ? 'error' : 'empty'}
+          icon="vault"
+          title={status === 'loading' ? t('loading') : status === 'error' ? t('errorTitle') : t('pieceNotFound')}
+          body={status === 'error' ? t('errorBody') : status === 'empty' ? t('pieceNotFoundBody') : undefined}
+          actionLabel={status === 'error' ? t('retry') : status === 'empty' ? t('back') : undefined}
+          onAction={status === 'error' ? onRetry : status === 'empty' ? onBack : undefined}
+        />
+      </Screen>
+    )
+  }
+
+  const rows: { label: string; value: string; hint?: string }[] = [
+    { label: t('karat'), value: t('karatLabel', { karat: formatNumber(piece.karat, language) }) },
+    { label: t('weight'), value: t('weightValue', { value: formatNumber(piece.weightG, language, 3) }) },
+    { label: t('purchasePrice'), value: money(piece.price), hint: t('priceIncludesMaking') },
+    { label: t('makingCharge'), value: piece.makingCharge != null ? money(piece.makingCharge) : t('notProvided') },
+    // The date is a raw "YYYY-MM-DD": keep it left-to-right so it reads the same in Arabic.
+    { label: t('purchaseDate'), value: piece.date },
+    { label: t('shopName'), value: piece.shopName ?? t('notProvided') },
+  ]
+
+  return (
+    <Screen>
+      {header}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginBottom: spacing[4] }}>
+        <View
+          style={{
+            width: layout.touchTarget + spacing[2],
+            height: layout.touchTarget + spacing[2],
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: radius.md,
+            backgroundColor: colors.cardRaised,
+          }}
+        >
+          <Icon name={typeIcon[piece.type]} size={26} color={colors.goldSoft} />
+        </View>
+        <View style={{ flex: 1, alignItems: 'flex-start', gap: spacing[1] }}>
+          <Text variant="heading">{typeLabel[piece.type]}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[1] }}>
+            {piece.source === 'verified' ? <Icon name="check" size={12} color={colors.goldSoft} /> : null}
+            <Badge label={sourceLabel[piece.source]} />
+          </View>
+        </View>
+      </View>
+
+      <Card flat style={{ padding: spacing[4], gap: spacing[4] }}>
+        {rows.map((row) => (
+          <View key={row.label} style={{ gap: spacing[1] }}>
+            <Text variant="caption" tone="muted">
+              {row.label}
+            </Text>
+            <Text variant="body" weight="semibold" style={row.label === t('purchaseDate') ? { writingDirection: 'ltr', textAlign: 'auto' } : undefined}>
+              {row.value}
+            </Text>
+            {row.hint ? (
+              <Text variant="caption" tone="muted">
+                {row.hint}
+              </Text>
+            ) : null}
+          </View>
+        ))}
+      </Card>
+    </Screen>
+  )
+}

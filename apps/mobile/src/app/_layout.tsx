@@ -29,6 +29,7 @@ function Routes() {
       <Stack.Protected guard={done && signedIn}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-piece" />
+        <Stack.Screen name="piece/[id]" />
         <Stack.Screen name="making-charges" />
         <Stack.Screen name="price-check" />
       </Stack.Protected>

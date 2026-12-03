@@ -185,5 +185,18 @@
   "accountShopNote": "Shop features arrive in a later update. For now you can try the app as an individual.",
   "checkEmailTitle": "Check your email",
   "checkEmailBody": "We sent you a link to confirm your account. Open it, then log in.",
-  "forgotSoon": "Password reset from the app is being connected. Please try again later."
+  "forgotSoon": "Password reset from the app is being connected. Please try again later.",
+  "errWeightDecimals": "Weight can have at most 3 decimal places",
+  "errMakingInvalid": "Enter a valid making charge (zero or more), or leave it empty",
+  "errMakingTooHigh": "Making charge cannot be more than the purchase price",
+  "errDateInvalid": "Enter a real date as YYYY-MM-DD",
+  "errDateFuture": "Purchase date cannot be in the future",
+  "pieceDetails": "Piece details",
+  "pieceNotFound": "This piece was not found",
+  "pieceNotFoundBody": "It may have been deleted. Go back to your vault.",
+  "sourceLabel": "Source",
+  "notProvided": "Not provided",
+  "priceIncludesMaking": "Purchase price includes the making charge",
+  "viewPiece": "View details",
+  "saveFailed": "Could not save the piece. Check your connection and try again."
 }

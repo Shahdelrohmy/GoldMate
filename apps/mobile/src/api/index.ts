@@ -80,6 +80,17 @@ export async function getVaultRecords(): Promise<VaultPiece[]> {
   return (await apiFetch<GoldRecord[]>('/vault/records')).map(toVaultPiece)
 }
 
+/** One piece for the details screen. Throws ApiError 404 (real mode) or Error (mock) when it does not exist. */
+export async function getVaultRecord(id: string): Promise<VaultPiece> {
+  if (USE_MOCK) {
+    await delay()
+    const record = mockVault.find((r) => r.id === id)
+    if (!record) throw new Error('not_found')
+    return toVaultPiece(record)
+  }
+  return toVaultPiece(await apiFetch<GoldRecord>(`/vault/records/${encodeURIComponent(id)}`))
+}
+
 export async function getVaultSummary(): Promise<VaultSummary> {
   if (USE_MOCK) {
     await delay()

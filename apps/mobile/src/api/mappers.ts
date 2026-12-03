@@ -49,6 +49,9 @@ export function toVaultPiece(record: GoldRecord): VaultPiece {
     karat: record.karat,
     price: egp(record.price_piasters),
     source: sourceMap[record.source],
+    makingCharge: record.making_charge_piasters != null ? egp(record.making_charge_piasters) : undefined,
+    date: record.purchased_on,
+    shopName: record.shop_name ?? undefined,
   }
 }
 

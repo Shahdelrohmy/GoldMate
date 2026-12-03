@@ -106,7 +106,11 @@ export function PricesScreen({ status, data, onRetry, onRefresh, refreshing, onR
               />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing[2], marginTop: spacing[4] }}>
-              <Text variant="heading">{t('money', { value: formatNumber(data.karats.find((k) => k.karat === 21)?.pricePerGram ?? 0, language) })}</Text>
+              {/* The history is the 24K series (see getLatestPrices), so the headline must be the 24K price too. */}
+              <Text variant="heading">{t('money', { value: formatNumber(data.karats.find((k) => k.karat === 24)?.pricePerGram ?? 0, language) })}</Text>
+              <Text variant="caption" tone="muted">
+                {t('karatLabel', { karat: formatNumber(24, language) })}
+              </Text>
               <Text variant="caption" tone={data.historyChangePct < 0 ? 'loss' : 'profit'}>
                 {formatPercent(data.historyChangePct, language)}
               </Text>
