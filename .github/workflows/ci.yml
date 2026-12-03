@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: hashFiles('services/api/package-lock.json') != ''
         with:
-          node-version: 20
+          node-version: 22
       - name: Install
         if: hashFiles('services/api/package-lock.json') != ''
         working-directory: services/api
