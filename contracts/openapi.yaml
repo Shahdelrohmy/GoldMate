@@ -75,7 +75,10 @@ paths:
 
   /prices/history:
     get:
-      summary: Price history for one karat
+      summary: Price history for one karat (market price BEFORE the Admin spread)
+      description: |
+        Points are in time order, oldest first. 1W and 1M return every stored point. 3M and 1Y return one point per UTC day (the last one of that day).
+        An empty history is a 200 with `points: []` and `change_pct: null`.
       parameters:
         - name: karat
           in: query
@@ -92,9 +95,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [karat, points]
+                required: [karat, points, change_pct]
                 properties:
                   karat: { type: integer }
+                  change_pct:
+                    type: number
+                    nullable: true
+                    description: "Percent change from the first to the last point of the range, 2 decimals. null when there are fewer than 2 points."
                   points:
                     type: array
                     items:
