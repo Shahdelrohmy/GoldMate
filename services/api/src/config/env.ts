@@ -8,6 +8,9 @@ const schema = z
     SUPABASE_URL: z.url(),
     SUPABASE_SECRET_KEY: z.string().min(1).optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    // The hourly price job (F-07). OFF by default: only ONE running API should turn it on,
+    // otherwise every developer's machine would add its own price row every hour.
+    PRICE_JOB_ENABLED: z.enum(['true', 'false']).default('false'),
   })
   .refine((v) => v.SUPABASE_SECRET_KEY !== undefined || v.SUPABASE_SERVICE_ROLE_KEY !== undefined, {
     message: 'Set SUPABASE_SECRET_KEY (or the legacy SUPABASE_SERVICE_ROLE_KEY)',
@@ -19,6 +22,8 @@ export type Env = {
   supabaseUrl: string
   /** Backend-only key. It bypasses Row Level Security: never send it to the mobile app or the Admin web. */
   supabaseSecretKey: string
+  /** True only when PRICE_JOB_ENABLED=true. */
+  priceJobEnabled: boolean
 }
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
@@ -30,5 +35,10 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const v = parsed.data
   const key = v.SUPABASE_SECRET_KEY ?? v.SUPABASE_SERVICE_ROLE_KEY
   if (key === undefined) throw new Error('Invalid environment: missing Supabase secret key')
-  return { port: v.PORT, supabaseUrl: v.SUPABASE_URL, supabaseSecretKey: key }
+  return {
+    port: v.PORT,
+    supabaseUrl: v.SUPABASE_URL,
+    supabaseSecretKey: key,
+    priceJobEnabled: v.PRICE_JOB_ENABLED === 'true',
+  }
 }
