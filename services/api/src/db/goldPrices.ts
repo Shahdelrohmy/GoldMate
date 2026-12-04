@@ -12,14 +12,16 @@ export type LatestGoldPrice = {
   source: 'api' | 'manual'
 }
 
+/** Saves one raw price row. `source` is 'api' for the hourly job and 'manual' for the Admin fallback. */
 export async function saveGoldPrice(
   client: SupabaseClient,
   prices: GoldPriceInput,
+  source: 'api' | 'manual' = 'api',
 ): Promise<void> {
   const { error } = await client.from('gold_prices').insert({
     ounce_usd: prices.ounceUsd,
     usd_egp: prices.usdEgp,
-    source: 'api',
+    source,
   })
 
   if (error) {
