@@ -25,8 +25,9 @@ export type VaultRepo = {
   find(ownerId: string, id: string): Promise<GoldRecord | null>
   insert(ownerId: string, fields: GoldRecordFields): Promise<GoldRecord>
   update(ownerId: string, id: string, changes: Partial<GoldRecordFields>): Promise<GoldRecord | null>
-  /** false when there was nothing to delete. */
-  remove(ownerId: string, id: string): Promise<boolean>
+  /** The deleted record, or null when there was nothing to delete. */
+  remove(ownerId: string, id: string): Promise<GoldRecord | null>
+  removeInvoice(path: string): Promise<void>
   latestPrice(): Promise<{ ounceUsd: number; usdEgp: number } | null>
   /** Raw value of one app_settings row, or null when the row is missing. */
   setting(key: string): Promise<unknown>
@@ -90,9 +91,14 @@ export function createVaultRepo(client: SupabaseClient): VaultRepo {
     },
 
     async remove(ownerId, id) {
-      const { data, error } = await records().delete().eq('owner_id', ownerId).eq('id', id).select('id')
+      const { data, error } = await records().delete().eq('owner_id', ownerId).eq('id', id).select(COLUMNS).maybeSingle()
       check('delete gold record', error)
-      return (data ?? []).length > 0
+      return data ? toRecord(data) : null
+    },
+
+    async removeInvoice(path) {
+      const { error } = await client.storage.from('invoices').remove([path])
+      check('delete invoice image', error)
     },
 
     async latestPrice() {

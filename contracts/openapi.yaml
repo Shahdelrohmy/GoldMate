@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.2.0
+  version: 1.3.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -18,6 +18,7 @@ info:
     Changes in 1.1.0: PATCH /vault/records/{id} takes a partial body; 404 for missing records, prices and ranges;
     ZakatStatus gets `rate_pct`; validation rules written next to GoldRecordInput.
     Changes in 1.2.0: the three decisions above; buy-sell and break-even return the pure weight and the spread they used.
+    Changes in 1.3.0: purchased_on cannot be after today (Africa/Cairo); deleting a Gold Record also deletes its invoice image.
     Open item: consent, delete-account and export-my-data endpoints (F-05) are added in Week 3.
 servers:
   - url: http://localhost:3000
@@ -197,7 +198,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
     delete:
-      summary: Delete a record
+      summary: Delete a record and its invoice image
       responses:
         "204": { description: Deleted }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -445,7 +446,7 @@ components:
       type: object
       description: |
         Validation (zod on the server, same rules on the form): weight_g > 0 with at most 3 decimals, price_piasters >= 0,
-        making_charge_piasters >= 0 and not more than price_piasters (the price already includes it), karat 24/21/18, purchased_on a real date.
+        making_charge_piasters >= 0 and not more than price_piasters (the price already includes it), karat 24/21/18, purchased_on a real date, not after today (Africa/Cairo).
         `source` is never sent by the app: manual entry always stores "manual".
       required: [piece_type, karat, weight_g, price_piasters, purchased_on]
       properties:

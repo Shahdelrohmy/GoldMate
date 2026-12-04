@@ -1,6 +1,7 @@
 import request from 'supertest'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
+import { todayInEgypt } from '../src/services/vaultInput.js'
 import { fakeVaultRepo, USER_A, USER_B, verifyToken } from './helpers/fakeVaultRepo.js'
 
 const piece = { piece_type: 'coin', karat: 21, weight_g: 8, price_piasters: 4_000_000, purchased_on: '2026-11-01' }
@@ -56,6 +57,7 @@ describe('/vault/records', () => {
     ['fractional piasters', { ...piece, price_piasters: 10.5 }],
     ['price as text', { ...piece, price_piasters: '100' }],
     ['making above price', { ...piece, making_charge_piasters: 4_000_001 }],
+    ['future date', { ...piece, purchased_on: '2999-01-01' }],
     ['impossible date', { ...piece, purchased_on: '2026-02-30' }],
     ["another user's invoice", { ...piece, invoice_image_path: `${USER_B}/x.jpg` }],
     ['path escape', { ...piece, invoice_image_path: `${USER_A}/..` }],
@@ -115,5 +117,40 @@ describe('/vault/records/{id}', () => {
     const res = await as('a').get('/vault/records/not-a-uuid')
     expect(res.status).toBe(404)
     expect(res.body.error.code).toBe('not_found')
+  })
+})
+
+describe('purchase date', () => {
+  it("today in Egypt is accepted, and PATCH rejects a future date", async () => {
+    const { id } = await add({ ...piece, purchased_on: todayInEgypt() })
+    expect(id).toBeTruthy()
+    expect((await as('a').patch(`/vault/records/${id}`).send({ purchased_on: '2999-01-01' })).status).toBe(400)
+  })
+
+  it('uses the Cairo calendar day, not the UTC day', () => {
+    expect(todayInEgypt(new Date('2026-12-03T22:30:00Z'))).toBe('2026-12-04')
+  })
+})
+
+describe('invoice image on delete', () => {
+  const withInvoice = { ...piece, invoice_image_path: `${USER_A}/x.jpg` }
+
+  it('is deleted with the record, only when no other record uses it', async () => {
+    const removedInvoices: string[] = []
+    app = createApp({ verifyToken, vaultRepo: fakeVaultRepo({ removedInvoices }) })
+    const first = await add(withInvoice)
+    const second = await add(withInvoice)
+    await as('b').delete(`/vault/records/${first.id}`).expect(404)
+    await as('a').delete(`/vault/records/${first.id}`).expect(204)
+    expect(removedInvoices).toEqual([])
+    await as('a').delete(`/vault/records/${second.id}`).expect(204)
+    expect(removedInvoices).toEqual([withInvoice.invoice_image_path])
+  })
+
+  it('a Storage failure does not undo or fail the delete', async () => {
+    app = createApp({ verifyToken, vaultRepo: fakeVaultRepo({ storageFails: true }) })
+    const { id } = await add(withInvoice)
+    await as('a').delete(`/vault/records/${id}`).expect(204)
+    await as('a').get(`/vault/records/${id}`).expect(404)
   })
 })

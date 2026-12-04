@@ -13,7 +13,7 @@ export const verifyToken: TokenVerifier = async (token) => {
 }
 
 export function fakeVaultRepo(
-  options: { price?: { ounceUsd: number; usdEgp: number } | null; spread?: unknown } = {},
+  options: { price?: { ounceUsd: number; usdEgp: number } | null; spread?: unknown; removedInvoices?: string[]; storageFails?: boolean } = {},
 ): VaultRepo {
   const rows: (GoldRecord & { ownerId: string })[] = []
   const strip = ({ ownerId: _, ...record }: GoldRecord & { ownerId: string }): GoldRecord => record
@@ -42,9 +42,12 @@ export function fakeVaultRepo(
     },
     async remove(ownerId, id) {
       const i = indexOf(ownerId, id)
-      if (i < 0) return false
-      rows.splice(i, 1)
-      return true
+      const [row] = i < 0 ? [] : rows.splice(i, 1)
+      return row ? strip(row) : null
+    },
+    async removeInvoice(path) {
+      if (options.storageFails) throw new Error('storage down')
+      options.removedInvoices?.push(path)
     },
     async latestPrice() {
       return options.price ?? null

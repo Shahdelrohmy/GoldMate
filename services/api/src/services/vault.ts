@@ -67,7 +67,23 @@ export async function updateRecord(
 
 export async function deleteRecord(repo: VaultRepo, ownerId: string, id: string): Promise<void> {
   assertRecordId(id)
-  if (!(await repo.remove(ownerId, id))) throw recordNotFound()
+  const deleted = await repo.remove(ownerId, id)
+  if (!deleted) throw recordNotFound()
+  await deleteInvoiceIfUnused(repo, ownerId, deleted.invoice_image_path)
+}
+
+/**
+ * Removes the invoice image of a deleted record. The record is already gone, so a Storage failure is only logged
+ * (without the path: AGENTS.md, never log invoice data). Another record may use the same image: then it stays.
+ */
+async function deleteInvoiceIfUnused(repo: VaultRepo, ownerId: string, path: string | null): Promise<void> {
+  if (!path?.startsWith(`${ownerId}/`)) return
+  try {
+    const stillUsed = (await repo.list(ownerId)).some((r) => r.invoice_image_path === path)
+    if (!stillUsed) await repo.removeInvoice(path)
+  } catch {
+    console.error('Could not delete the invoice image of a deleted gold record')
+  }
 }
 
 /** The 8 Vault numbers, in the VaultSummary shape of contracts/openapi.yaml. */

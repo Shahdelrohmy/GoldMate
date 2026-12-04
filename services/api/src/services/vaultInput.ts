@@ -3,6 +3,11 @@ import { z } from 'zod'
 // Request bodies of /vault/records. Rules: GoldRecordInput in contracts/openapi.yaml.
 // Unknown fields (for example `source` or `owner_id`) are dropped, so the app can never set them.
 
+/** Today as YYYY-MM-DD in Egypt, so a purchase made just after midnight is not seen as "tomorrow" (UTC). */
+export function todayInEgypt(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}
+
 const MAX_WEIGHT_G = 9_999_999.999 // numeric(10, 3) in the database
 
 const fields = {
@@ -18,7 +23,9 @@ const fields = {
     .int('making_charge_piasters must be a whole number')
     .min(0, 'making_charge_piasters cannot be negative')
     .nullable(),
-  purchased_on: z.iso.date('purchased_on must be a real date (YYYY-MM-DD)'),
+  purchased_on: z.iso
+    .date('purchased_on must be a real date (YYYY-MM-DD)')
+    .refine((v) => v <= todayInEgypt(), 'purchased_on cannot be in the future'),
   shop_name: z.string().nullable(),
   invoice_image_path: z.string().nullable(),
 }
