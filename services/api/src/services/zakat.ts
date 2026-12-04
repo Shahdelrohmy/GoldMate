@@ -42,23 +42,17 @@ async function readRatePct(repo: VaultRepo): Promise<number> {
 }
 
 /**
- * The zakat status of one user. `now` is a parameter only so tests can fix the date.
+ * Starts or resets the hawl of one user, from the pieces they hold now. Needs no price.
  * Writes zakat_state only when the hawl starts or resets (rules: decideHawl in domain/zakat.ts).
+ * Called when /zakat/status is read and after every change in the Vault.
+ * `now` is a parameter only so tests can fix the date.
  */
-export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, userId: string, now: Date = new Date()) {
-  const [records, price, nisabG, ratePct, stored] = await Promise.all([
+export async function refreshHawl(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, userId: string, now: Date = new Date()) {
+  const [records, nisabG, stored] = await Promise.all([
     vaultRepo.list(userId),
-    vaultRepo.latestPrice(),
     readNisabG(vaultRepo),
-    readRatePct(vaultRepo),
     zakatRepo.getHawl(userId),
   ])
-
-  if (!price) {
-    throw new AppError(404, 'price_unavailable', 'No price data available')
-  }
-
-  const today = todayInEgypt(now)
 
   const zakatRecords: ZakatRecord[] = records.map((r) => ({
     weightG: r.weight_g,
@@ -73,19 +67,34 @@ export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo,
     nisabG,
     derivedStart: findHawlStart(zakatRecords, nisabG),
     stored,
-    today,
+    today: todayInEgypt(now),
   })
 
   if (decision.write) {
     await zakatRepo.saveHawlStart(userId, decision.hawlStartOn)
   }
 
+  return { pureMg, nisabG, hawlStartOn: decision.hawlStartOn }
+}
+
+/** The zakat status of one user. `now` is a parameter only so tests can fix the date. */
+export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, userId: string, now: Date = new Date()) {
+  const [hawl, price, ratePct] = await Promise.all([
+    refreshHawl(vaultRepo, zakatRepo, userId, now),
+    vaultRepo.latestPrice(),
+    readRatePct(vaultRepo),
+  ])
+
+  if (!price) {
+    throw new AppError(404, 'price_unavailable', 'No price data available')
+  }
+
   const result = computeZakatStatus({
-    pureMg,
-    nisabG,
+    pureMg: hawl.pureMg,
+    nisabG: hawl.nisabG,
     ratePct,
-    hawlStartOn: decision.hawlStartOn,
-    today,
+    hawlStartOn: hawl.hawlStartOn,
+    today: todayInEgypt(now),
     gram24Piasters: gramPrice24Piasters(price.ounceUsd, price.usdEgp),
   })
 

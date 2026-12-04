@@ -25,7 +25,7 @@ export function createApp(deps: {
   app.use(healthRouter())
   app.use(meRouter(deps.verifyToken))
   if (deps.supabase) app.use(pricesRouter(deps.verifyToken, deps.supabase))
-  if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo))
+  if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
   if (deps.vaultRepo) app.use(calculatorsRouter(deps.verifyToken, deps.vaultRepo))
   if (deps.vaultRepo && deps.zakatRepo) app.use(zakatRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
 
