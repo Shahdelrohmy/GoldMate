@@ -4,6 +4,7 @@ import { Button, Card, Icon, Input, OptionChips, Screen, ScreenHeader, Text, Uti
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { Karat, NewPieceInput, PieceType } from '../types'
+import { formatDateInput, localizeDigits, localToday, parseDisplayDate, toDisplayDate, toNumber, validatePiece, type PieceFormErrors } from '../utils/validate-piece'
 
 type AddPieceScreenProps = {
   onBack: () => void
@@ -14,41 +15,52 @@ type AddPieceScreenProps = {
   onPickInvoice?: () => void
 }
 
-const toNumber = (text: string) => Number(text.replace(',', '.'))
-
 export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: AddPieceScreenProps) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { colors, spacing, radius, layout } = useTheme()
   const [type, setType] = useState<PieceType>('coin')
   const [karat, setKarat] = useState<'24' | '21' | '18'>('21')
   const [weight, setWeight] = useState('')
   const [price, setPrice] = useState('')
   const [making, setMaking] = useState('')
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() => localizeDigits(toDisplayDate(localToday()), language))
   const [shop, setShop] = useState('')
-  const [errors, setErrors] = useState<{ weight?: string; price?: string }>({})
+  const [errors, setErrors] = useState<PieceFormErrors>({})
   const [saved, setSaved] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  // Switching the app language also switches the digits already typed in the date field.
+  useEffect(() => setDate((current) => localizeDigits(current, language)), [language])
 
   async function save() {
-    const next: typeof errors = {}
-    if (!(toNumber(weight) > 0)) next.weight = t('requiredError')
-    if (!(toNumber(price) > 0)) next.price = t('errPriceRequired')
-    setErrors(next)
-    if (Object.keys(next).length > 0) return
-    await onSubmit({
-      type,
-      karat: Number(karat) as Karat,
-      weightG: toNumber(weight),
-      price: toNumber(price),
-      makingCharge: making ? toNumber(making) : undefined,
-      date,
-      shopName: shop.trim() || undefined,
-    })
-    setSaved(true)
-    timer.current = setTimeout(onSaved, 650)
+    if (submitting || saved) return
+    const found = validatePiece({ weight, price, making, date })
+    setErrors(found)
+    if (Object.keys(found).length > 0) return
+    setSubmitting(true)
+    setFailed(false)
+    try {
+      await onSubmit({
+        type,
+        karat: Number(karat) as Karat,
+        weightG: toNumber(weight),
+        price: toNumber(price),
+        makingCharge: making.trim() ? toNumber(making) : undefined,
+        date: parseDisplayDate(date) ?? date,
+        shopName: shop.trim() || undefined,
+      })
+      setSaved(true)
+      timer.current = setTimeout(onSaved, 650)
+    } catch {
+      setFailed(true)
+    } finally {
+      setSubmitting(false)
+    }
   }
+
+  const err = (key?: string) => (key ? t(key) : undefined)
 
   const label = (text: string) => (
     <Text variant="label" style={{ marginBottom: spacing[2] }}>
@@ -82,10 +94,10 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
           />
         </View>
         <View>
-          <Input label={t('weight')} placeholder={t('weightPlaceholder')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" suffix={t('gram')} error={errors.weight} />
-          <Input label={t('purchasePrice')} placeholder={t('pricePlaceholder')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix={t('egp')} error={errors.price} />
-          <Input label={t('makingCharge')} placeholder={t('makingPlaceholder')} value={making} onChangeText={setMaking} keyboardType="decimal-pad" suffix={t('egp')} />
-          <Input label={t('purchaseDate')} placeholder={t('dateHint')} value={date} onChangeText={setDate} keyboardType="numbers-and-punctuation" forceLTR maxLength={10} />
+          <Input label={t('weight')} placeholder={t('weightPlaceholder')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" suffix={t('gram')} error={err(errors.weight)} />
+          <Input label={t('purchasePrice')} placeholder={t('pricePlaceholder')} value={price} onChangeText={setPrice} keyboardType="decimal-pad" suffix={t('egp')} error={err(errors.price)} />
+          <Input label={t('makingCharge')} placeholder={t('makingPlaceholder')} value={making} onChangeText={setMaking} keyboardType="decimal-pad" suffix={t('egp')} error={err(errors.making)} />
+          <Input label={t('purchaseDate')} placeholder={t('dateHint')} value={date} onChangeText={(text) => setDate(formatDateInput(text, language))} keyboardType="number-pad" forceLTR maxLength={10} error={err(errors.date)} />
           <Input label={t('shopName')} placeholder={t('shopPlaceholder')} value={shop} onChangeText={setShop} />
         </View>
 
@@ -107,10 +119,16 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
           </Card>
         </Pressable>
 
+        {failed ? (
+          <Text variant="caption" tone="loss" accessibilityRole="alert">
+            {t('saveFailed')}
+          </Text>
+        ) : null}
+
         <Button
           title={saved ? t('saved') : t('save')}
           fullWidth
-          disabled={saved}
+          disabled={saved || submitting}
           icon={saved ? <Icon name="check" color={colors.onGold} /> : undefined}
           onPress={save}
         />
