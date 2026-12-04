@@ -1,8 +1,8 @@
-
 import express, { type Express } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { VaultRepo } from './db/vault.js'
 import { errorHandler, notFound } from './middleware/error.js'
+import { calculatorsRouter } from './routes/calculators.js'
 import { healthRouter } from './routes/health.js'
 import { meRouter } from './routes/me.js'
 import { pricesRouter } from './routes/prices.js'
@@ -23,7 +23,8 @@ export function createApp(deps: {
   app.use(meRouter(deps.verifyToken))
   if (deps.supabase) app.use(pricesRouter(deps.verifyToken, deps.supabase))
   if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo))
-  // Next routers go here: zakat, calculators (see contracts/openapi.yaml).
+  if (deps.vaultRepo) app.use(calculatorsRouter(deps.verifyToken, deps.vaultRepo))
+  // Next routers go here: zakat (see contracts/openapi.yaml).
 
   app.use(notFound)
   app.use(errorHandler)
