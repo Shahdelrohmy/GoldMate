@@ -2,6 +2,10 @@
 // Both modes return the same screen types, so switching the flag never changes a screen.
 import type { Language } from '../i18n'
 import type {
+  BreakEvenCalcInput,
+  BreakEvenResult,
+  BuySellCalcInput,
+  BuySellResult,
   MakingChargeInput,
   MakingChargeResult,
   NewPieceInput,
@@ -14,6 +18,8 @@ import type {
 } from '../types'
 import { apiFetch, USE_MOCK } from './client'
 import type {
+  BreakEvenDto,
+  BuySellDto,
   GoldRecord,
   GoldRecordInput,
   HistoryRange,
@@ -25,6 +31,7 @@ import type {
   ZakatStatusDto,
 } from './contract'
 import { toPricesData, toVaultPiece, toVaultSummary, toZakatStatus } from './mappers'
+import mockCalcSettings from './mock/calculators-settings.json'
 import mockLatest from './mock/prices-latest.json'
 import mockPriceRanges from './mock/price-check-range.json'
 import mockRecords from './mock/vault-records.json'
@@ -168,4 +175,66 @@ export async function checkPrice(input: PriceCheckInput): Promise<PriceCheckResu
     },
   })
   return { status: dto.status, makingPct: dto.making_pct, rangeMaxPct: dto.range_max_pct }
+}
+
+// Buy/Sell (F-15). Mock mode only: tiny local math so the screen reacts. The real numbers come from the API (domain/).
+export async function calculateBuySell(input: BuySellCalcInput): Promise<BuySellResult> {
+  if (USE_MOCK) {
+    await delay(150)
+    const prices = (mockLatest as PriceSnapshot).gram_price_piasters
+    const gramPrice = prices[String(input.karat) as '24' | '21' | '18'] / 100
+    const spreadPerGram = mockCalcSettings.spread_piasters_per_gram / 100
+    const pureWeightG = (input.weightG * input.karat) / 24
+    const goldValue = input.weightG * gramPrice
+    const makingCharge = input.makingCharge ?? 0
+    return {
+      pureWeightG,
+      gramPrice,
+      goldValue,
+      makingCharge,
+      buyTotal: goldValue + makingCharge,
+      sellTotal: Math.max(pureWeightG * (prices['24'] / 100 - spreadPerGram), 0),
+      spreadPerGram,
+    }
+  }
+  const dto = await apiFetch<BuySellDto>('/calculators/buy-sell', {
+    method: 'POST',
+    body: {
+      weight_g: input.weightG,
+      karat: input.karat,
+      making_charge_piasters: input.makingCharge != null ? toPiasters(input.makingCharge) : null,
+    },
+  })
+  return {
+    pureWeightG: dto.pure_weight_g,
+    gramPrice: dto.gram_price_piasters / 100,
+    goldValue: dto.gold_value_piasters / 100,
+    makingCharge: dto.making_charge_piasters / 100,
+    buyTotal: dto.buy_total_piasters / 100,
+    sellTotal: dto.sell_total_piasters / 100,
+    spreadPerGram: dto.spread_piasters_per_gram / 100,
+  }
+}
+
+// Break-even (F-15). Same rule: the mock math is only for trying the screen.
+export async function calculateBreakEven(input: BreakEvenCalcInput): Promise<BreakEvenResult> {
+  if (USE_MOCK) {
+    await delay(150)
+    const current = (mockLatest as PriceSnapshot).gram_price_piasters['24'] / 100
+    const spreadPerGram = mockCalcSettings.spread_piasters_per_gram / 100
+    const pureWeightG = (input.weightG * input.karat) / 24
+    const breakEvenGram24 = input.purchasePrice / pureWeightG + spreadPerGram
+    return { pureWeightG, spreadPerGram, breakEvenGram24, currentGram24: current, difference: breakEvenGram24 - current }
+  }
+  const dto = await apiFetch<BreakEvenDto>('/calculators/break-even', {
+    method: 'POST',
+    body: { weight_g: input.weightG, karat: input.karat, purchase_price_piasters: toPiasters(input.purchasePrice) },
+  })
+  return {
+    pureWeightG: dto.pure_weight_g,
+    spreadPerGram: dto.spread_piasters_per_gram / 100,
+    breakEvenGram24: dto.break_even_gram24_piasters / 100,
+    currentGram24: dto.current_gram24_piasters / 100,
+    difference: dto.difference_piasters / 100,
+  }
 }
