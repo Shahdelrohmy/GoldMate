@@ -17,8 +17,8 @@ alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as
   $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 
--- Supabase grants table privileges to these roles by default; RLS and our REVOKEs are what restrict them.
+-- Like our project: new public tables get NO read or write privileges by default. Migrations must grant them.
 grant usage on schema public, auth, storage to anon, authenticated, service_role;
 grant all on all tables in schema storage to anon, authenticated, service_role;
 grant usage on all sequences in schema storage to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant references, trigger, truncate on tables to anon, authenticated, service_role;
