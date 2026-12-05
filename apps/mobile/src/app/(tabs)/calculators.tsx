@@ -3,5 +3,12 @@ import { CalculatorsScreen } from '../../screens'
 
 export default function CalculatorsRoute() {
   const router = useRouter()
-  return <CalculatorsScreen onOpenMaking={() => router.push('/making-charges')} onOpenPriceCheck={() => router.push('/price-check')} />
+  return (
+    <CalculatorsScreen
+      onOpenMaking={() => router.push('/making-charges')}
+      onOpenBuySell={() => router.push('/buy-sell')}
+      onOpenBreakEven={() => router.push('/break-even')}
+      onOpenPriceCheck={() => router.push('/price-check')}
+    />
+  )
 }

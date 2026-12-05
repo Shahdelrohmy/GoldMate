@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router'
 import { Icon, type IconName } from '../../components'
+import { useProfileSync } from '../../features/profile/useProfileSync'
 import { useLanguage } from '../../i18n'
 import { useTheme } from '../../theme'
 
@@ -14,6 +15,7 @@ const tabs: { name: string; titleKey: string; icon: IconName }[] = [
 export default function TabsLayout() {
   const { t } = useLanguage()
   const { colors, layout } = useTheme()
+  useProfileSync() // copies language and jewelry opinion to the profile after sign-in
   return (
     <Tabs
       screenOptions={{
