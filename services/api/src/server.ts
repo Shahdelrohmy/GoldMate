@@ -20,7 +20,8 @@ const app = createApp({
 })
 
 if (env.priceJobEnabled) {
-  startPriceJob({ fetchPrices, save: (prices) => saveGoldPrice(supabase, prices) })
+  const sources = { goldUrl: env.goldPriceApiUrl, fxUrl: env.fxApiUrl }
+  startPriceJob({ fetchPrices: () => fetchPrices(sources), save: (prices) => saveGoldPrice(supabase, prices) })
   console.log('Hourly price job is ON')
 }
 
