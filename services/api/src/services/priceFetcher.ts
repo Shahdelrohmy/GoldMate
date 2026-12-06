@@ -1,4 +1,3 @@
-
 import { z } from 'zod'
 
 export type FetchFn = (
@@ -16,10 +15,14 @@ export class PriceFetchError extends Error {
 type FetchOptions = {
   fetchFn?: FetchFn
   timeoutMs?: number
+  /** From GOLD_PRICE_API_URL. When missing, DEFAULT_GOLD_URL is used. */
+  goldUrl?: string | undefined
+  /** From FX_API_URL. When missing, DEFAULT_FX_URL is used. */
+  fxUrl?: string | undefined
 }
 
-const GOLD_URL = 'https://api.gold-api.com/price/XAU'
-const FX_URL = 'https://api.frankfurter.dev/v2/rate/USD/EGP'
+export const DEFAULT_GOLD_URL = 'https://api.gold-api.com/price/XAU'
+export const DEFAULT_FX_URL = 'https://api.frankfurter.dev/v2/rate/USD/EGP'
 
 const goldSchema = z.object({
   currency: z.literal('USD'),
@@ -117,7 +120,7 @@ export async function fetchOuncePriceUsd(
   const timeoutMs = options.timeoutMs ?? 5000
 
   const body = await requestJson(
-    GOLD_URL,
+    options.goldUrl ?? DEFAULT_GOLD_URL,
     'Gold price',
     fetchFn,
     timeoutMs,
@@ -144,7 +147,7 @@ export async function fetchUsdEgp(
   const timeoutMs = options.timeoutMs ?? 5000
 
   const body = await requestJson(
-    FX_URL,
+    options.fxUrl ?? DEFAULT_FX_URL,
     'USD/EGP rate',
     fetchFn,
     timeoutMs,
