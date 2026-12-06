@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.4.0
+  version: 1.5.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -20,7 +20,8 @@ info:
     Changes in 1.2.0: the three decisions above; buy-sell and break-even return the pure weight and the spread they used.
     Changes in 1.3.0: purchased_on cannot be after today (Africa/Cairo); deleting a Gold Record also deletes its invoice image.
     Changes in 1.4.0: ZakatStatus gets hawl_end_gregorian, hawl_end_hijri, is_due and is_estimate (new fields only, nothing renamed). Hijri dates use the Umm al-Qura calendar. zakat_due_piasters is filled only when is_due is true.
-    Open item: consent, delete-account and export-my-data endpoints (F-05) are added in Week 3.
+    Changes in 1.5.0 (F-05): GET and POST /me/consents, GET /me/export, DELETE /me (new endpoints only, nothing renamed).
+    Open item: the "I paid zakat" endpoint (writes zakat_payments) and the zakat reminder job are not in the contract yet.
 servers:
   - url: http://localhost:3000
 security:
@@ -57,6 +58,93 @@ paths:
                   id: { type: string, format: uuid }
                   role: { type: string, enum: [individual, shop, admin] }
         "401": { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Delete my account and all my data (F-05)
+      description: |
+        Order: (1) delete the invoice images in invoices/<user id>/, (2) delete the user in Supabase Auth
+        (the cascade removes profile, gold_records, zakat_state, zakat_payments, consents).
+        If step 1 fails, nothing else is deleted and the answer is 500 internal_error, so the user can try again.
+        This cannot be undone. The app must ask for confirmation before calling it.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/consents:
+    get:
+      summary: Current state of each consent (F-05)
+      description: |
+        Always returns both types. The current state of a type is its newest row in `consents`.
+        A type with no row yet is `granted: false` with `policy_version` and `created_at` null.
+      responses:
+        "200":
+          description: Current consents
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [consents]
+                properties:
+                  consents:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConsentState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Grant or withdraw one consent (appends a row, never edits old ones)
+      description: |
+        The API sets `policy_version` itself from app_settings `consent_policy_version`. The app never sends it.
+        Privacy and activity tracking are separate consents: one call changes one type.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [consent_type, granted]
+              properties:
+                consent_type: { type: string, enum: [privacy, activity_tracking] }
+                granted: { type: boolean }
+      responses:
+        "201":
+          description: The new current state of that consent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentState" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/export:
+    get:
+      summary: Export all of my data as JSON (F-05)
+      description: |
+        Everything stored about the signed-in user: profile, gold_records, zakat_state, zakat_payments, consents.
+        Invoice images are not inside the JSON (only their paths in gold_records).
+      responses:
+        "200":
+          description: My data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exported_at, profile, gold_records, zakat_state, zakat_payments, consents]
+                properties:
+                  exported_at: { type: string, format: date-time }
+                  profile: { type: object, additionalProperties: true }
+                  gold_records:
+                    type: array
+                    items: { $ref: "#/components/schemas/GoldRecord" }
+                  zakat_state: { type: object, nullable: true, additionalProperties: true }
+                  zakat_payments:
+                    type: array
+                    items: { type: object, additionalProperties: true }
+                  consents:
+                    type: array
+                    description: Full history (every row), oldest first
+                    items: { $ref: "#/components/schemas/ConsentState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
 
   /prices/latest:
     get:
@@ -542,3 +630,12 @@ components:
         zakat_due_piasters: { type: integer, format: int64, nullable: true, description: "Rate x current value of the pure gold (before the Spread). Only when is_due is true." }
         disclaimer: { type: string, description: "This is a calculation aid, not a fatwa" }
         is_estimate: { type: boolean, example: true }
+
+    ConsentState:
+      type: object
+      required: [consent_type, granted, policy_version, created_at]
+      properties:
+        consent_type: { type: string, enum: [privacy, activity_tracking] }
+        granted: { type: boolean }
+        policy_version: { type: string, nullable: true }
+        created_at: { type: string, format: date-time, nullable: true }
