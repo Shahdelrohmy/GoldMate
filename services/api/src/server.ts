@@ -1,10 +1,13 @@
 import 'dotenv/config'
 import { createApp } from './app.js'
 import { loadEnv } from './config/env.js'
+import { saveGoldPrice } from './db/goldPrices.js'
 import { createAdminClient } from './db/supabase.js'
 import { createVaultRepo } from './db/vault.js'
 import { createZakatRepo } from './db/zakat.js'
 import { createSupabaseVerifier } from './services/auth.js'
+import { fetchPrices } from './services/priceFetcher.js'
+import { startPriceJob } from './services/priceJob.js'
 
 const env = loadEnv()
 const supabase = createAdminClient(env.supabaseUrl, env.supabaseSecretKey)
@@ -15,6 +18,12 @@ const app = createApp({
   vaultRepo: createVaultRepo(supabase),
   zakatRepo: createZakatRepo(supabase),
 })
+
+if (env.priceJobEnabled) {
+  const sources = { goldUrl: env.goldPriceApiUrl, fxUrl: env.fxApiUrl }
+  startPriceJob({ fetchPrices: () => fetchPrices(sources), save: (prices) => saveGoldPrice(supabase, prices) })
+  console.log('Hourly price job is ON')
+}
 
 app.listen(env.port, () => {
   console.log(`GoldMate API listening on http://localhost:${env.port}`)

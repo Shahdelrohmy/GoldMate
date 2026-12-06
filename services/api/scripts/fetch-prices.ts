@@ -1,4 +1,3 @@
-
 import 'dotenv/config'
 import { gramPrice24Piasters, gramPricePiasters, KARATS } from '../src/domain/gold.js'
 import { fetchPrices } from '../src/services/priceFetcher.js'
@@ -17,7 +16,7 @@ try {
   const env = loadEnv()
   const supabase = createAdminClient(env.supabaseUrl, env.supabaseSecretKey)
 
-  const prices = await fetchPrices()
+  const prices = await fetchPrices({ goldUrl: env.goldPriceApiUrl, fxUrl: env.fxApiUrl })
 
   await saveGoldPrice(supabase, prices)
 
