@@ -61,9 +61,9 @@ describe('RLS: user A never sees user B', () => {
     expect(await as(A, `select * from public.${table} where ${column} = $1`, [B])).toEqual([])
   })
 
-  it('a visitor who is not signed in sees nothing', async () => {
-    expect(await as(null, 'select * from public.gold_records')).toEqual([])
-    expect(await as(null, 'select * from public.profiles')).toEqual([])
+  it('a visitor who is not signed in cannot read the tables', async () => {
+    await expect(as(null, 'select * from public.gold_records')).rejects.toThrow(/permission denied/)
+    await expect(as(null, 'select * from public.profiles')).rejects.toThrow(/permission denied/)
   })
 
   it('invoice images: only the files in the own folder', async () => {
@@ -99,4 +99,17 @@ describe('the app cannot write what only the API may write', () => {
       as(A, `insert into public.app_settings (key, value) values ('default_spread_piasters_per_gram', '0')`),
     ).rejects.toThrow(/row-level security/)
   })
+})
+
+describe('the API (service_role) has the privileges it needs', () => {
+  it.each(['profiles', 'gold_records', 'gold_prices', 'app_settings', 'price_ranges', 'zakat_state', 'zakat_payments'])(
+    '%s: read and write',
+    async (table) => {
+      const { rows } = await db.query<{ ok: boolean }>(
+        `select bool_and(has_table_privilege('service_role', $1, p)) as ok from unnest(array['select','insert','update','delete']) p`,
+        [`public.${table}`],
+      )
+      expect(rows[0]?.ok).toBe(true)
+    },
+  )
 })
