@@ -2,6 +2,7 @@ import 'dotenv/config'
 import { createApp } from './app.js'
 import { loadEnv } from './config/env.js'
 import { saveGoldPrice } from './db/goldPrices.js'
+import { createConsentsRepo } from './db/consents.js'
 import { createAdminClient } from './db/supabase.js'
 import { createVaultRepo } from './db/vault.js'
 import { createZakatRepo } from './db/zakat.js'
@@ -17,6 +18,7 @@ const app = createApp({
   supabase,
   vaultRepo: createVaultRepo(supabase),
   zakatRepo: createZakatRepo(supabase),
+  consentsRepo: createConsentsRepo(supabase),
 })
 
 if (env.priceJobEnabled) {

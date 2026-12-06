@@ -1,10 +1,12 @@
 import express, { type Express } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ConsentsRepo } from './db/consents.js'
 import type { VaultRepo } from './db/vault.js'
 import type { ZakatRepo } from './db/zakat.js'
 import { errorHandler, notFound } from './middleware/error.js'
 import { adminPricesRouter } from './routes/adminPrices.js'
 import { calculatorsRouter } from './routes/calculators.js'
+import { consentsRouter } from './routes/consents.js'
 import { healthRouter } from './routes/health.js'
 import { meRouter } from './routes/me.js'
 import { pricesRouter } from './routes/prices.js'
@@ -18,6 +20,7 @@ export function createApp(deps: {
   supabase?: SupabaseClient
   vaultRepo?: VaultRepo
   zakatRepo?: ZakatRepo
+  consentsRepo?: ConsentsRepo
 }): Express {
   const app = express()
   app.disable('x-powered-by')
@@ -30,6 +33,7 @@ export function createApp(deps: {
   if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
   if (deps.vaultRepo) app.use(calculatorsRouter(deps.verifyToken, deps.vaultRepo))
   if (deps.vaultRepo && deps.zakatRepo) app.use(zakatRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
+  if (deps.consentsRepo) app.use(consentsRouter(deps.verifyToken, deps.consentsRepo))
 
   app.use(notFound)
   app.use(errorHandler)
