@@ -48,6 +48,9 @@ function Routes() {
         <Stack.Screen name="add-piece" />
         <Stack.Screen name="piece/[id]" />
         <Stack.Screen name="making-charges" />
+        <Stack.Screen name="buy-sell" />
+        <Stack.Screen name="break-even" />
+        <Stack.Screen name="profile" />
         <Stack.Screen name="price-check" />
       </Stack.Protected>
     </Stack>

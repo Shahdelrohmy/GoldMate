@@ -5,20 +5,21 @@ import { useTheme } from '../theme'
 
 type CalculatorsScreenProps = {
   onOpenMaking: () => void
+  onOpenBuySell: () => void
+  onOpenBreakEven: () => void
   onOpenPriceCheck: () => void
 }
 
 type Item = { id: string; icon: IconName; title: string; description: string; onPress?: () => void }
 
-export function CalculatorsScreen({ onOpenMaking, onOpenPriceCheck }: CalculatorsScreenProps) {
+export function CalculatorsScreen({ onOpenMaking, onOpenBuySell, onOpenBreakEven, onOpenPriceCheck }: CalculatorsScreenProps) {
   const { t } = useLanguage()
   const { colors, spacing, radius, layout } = useTheme()
 
-  // Buy/Sell and Break-even have no screen in the Figma design yet, so they are shown as "Soon".
   const items: Item[] = [
     { id: 'check', icon: 'shield', title: t('priceCheckTitle'), description: t('priceCheckDesc'), onPress: onOpenPriceCheck },
-    { id: 'buySell', icon: 'prices', title: t('buySell'), description: t('buySellDesc') },
-    { id: 'breakEven', icon: 'prices', title: t('breakEvenCalc'), description: t('breakEvenDesc') },
+    { id: 'buySell', icon: 'prices', title: t('buySell'), description: t('buySellDesc'), onPress: onOpenBuySell },
+    { id: 'breakEven', icon: 'prices', title: t('breakEvenCalc'), description: t('breakEvenDesc'), onPress: onOpenBreakEven },
     { id: 'making', icon: 'jewelry', title: t('makingCalc'), description: t('makingDesc'), onPress: onOpenMaking },
   ]
 

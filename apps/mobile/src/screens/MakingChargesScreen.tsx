@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Keyboard, View } from 'react-native'
-import { Button, Card, Icon, Input, OptionChips, Screen, ScreenHeader, Text, UtilityActions } from '../components'
+import { Button, Card, Icon, Input, OptionChips, Screen, ScreenHeader, StatePanel, Text, UtilityActions } from '../components'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { Karat, MakingChargeInput, MakingChargeResult } from '../types'
@@ -12,7 +12,9 @@ type MakingChargesScreenProps = {
   onCalculate: (input: MakingChargeInput) => Promise<MakingChargeResult>
 }
 
-const toNumber = (text: string) => Number(text.replace(',', '.'))
+// Accepts Arabic digits and the Arabic decimal mark so the field works with an Arabic keyboard.
+const toNumber = (text: string) =>
+  Number(text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[,٫]/g, '.'))
 
 export function MakingChargesScreen({ onBack, onCalculate }: MakingChargesScreenProps) {
   const { t, language } = useLanguage()
@@ -21,18 +23,28 @@ export function MakingChargesScreen({ onBack, onCalculate }: MakingChargesScreen
   const [karat, setKarat] = useState<'24' | '21' | '18'>('18')
   const [total, setTotal] = useState('55980')
   const [result, setResult] = useState<MakingChargeResult | null>(null)
+  const [failed, setFailed] = useState(false)
   const [runId, setRunId] = useState(0)
 
   useEffect(() => {
     const input: MakingChargeInput = { weightG: toNumber(weight), karat: Number(karat) as Karat, totalPrice: toNumber(total) }
     if (!(input.weightG > 0) || !(input.totalPrice > 0)) {
       setResult(null)
+      setFailed(false)
       return
     }
     let cancelled = false
     onCalculate(input)
-      .then((value) => !cancelled && setResult(value))
-      .catch(() => !cancelled && setResult(null))
+      .then((value) => {
+        if (cancelled) return
+        setResult(value)
+        setFailed(false)
+      })
+      .catch(() => {
+        if (cancelled) return
+        setResult(null)
+        setFailed(true)
+      })
     return () => {
       cancelled = true
     }
@@ -43,14 +55,14 @@ export function MakingChargesScreen({ onBack, onCalculate }: MakingChargesScreen
   return (
     <Screen>
       <ScreenHeader title={t('makingCalc')} onBack={onBack} backLabel={t('back')} actions={<UtilityActions />} />
-      <Input label={t('weight')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" suffix={t('gram')} />
+      <Input label={t('weight')} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" suffix={t('gram')} forceLTR />
       <View style={{ marginBottom: spacing[4] }}>
         <Text variant="label" style={{ marginBottom: spacing[2] }}>
           {t('karat')}
         </Text>
         <OptionChips value={karat} onChange={setKarat} options={(['24', '21', '18'] as const).map((k) => ({ id: k, label: t('karatLabel', { karat: k }) }))} />
       </View>
-      <Input label={t('totalPrice')} value={total} onChangeText={setTotal} keyboardType="decimal-pad" suffix={t('egp')} />
+      <Input label={t('totalPrice')} value={total} onChangeText={setTotal} keyboardType="decimal-pad" suffix={t('egp')} forceLTR />
       <Button
         title={t('calculate')}
         fullWidth
@@ -59,6 +71,12 @@ export function MakingChargesScreen({ onBack, onCalculate }: MakingChargesScreen
           setRunId((n) => n + 1)
         }}
       />
+
+      {failed ? (
+        <View style={{ marginTop: spacing[6] }}>
+          <StatePanel kind="error" title={t('errorTitle')} body={t('calcFailed')} actionLabel={t('retry')} onAction={() => setRunId((n) => n + 1)} />
+        </View>
+      ) : null}
 
       {result ? (
         <Card style={{ marginTop: spacing[6], padding: spacing[4], gap: spacing[3] }}>

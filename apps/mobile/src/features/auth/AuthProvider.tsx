@@ -2,14 +2,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../../lib/supabase'
 
+export type UserRole = 'individual' | 'shop' | 'admin'
 type AuthValues = { name: string; email: string; password: string }
 
 type AuthContextValue = {
   /** False until the saved session has been read from the phone. */
   ready: boolean
   signedIn: boolean
+  /** Email and name of the signed-in user (null in dev mode or when signed out). */
+  user: { email: string | null; name: string | null } | null
   /** True when no Supabase keys are set: sign-in is faked locally so the screens can be tried. */
   devMode: boolean
+  /** Real role from the `profiles` row (null in dev mode or while loading). The server owns it. */
+  role: UserRole | null
+  /** Set when an admin tried to sign in: the Admin Panel is web only. The auth screen shows a message once. */
+  adminBlocked: boolean
+  clearAdminBlocked: () => void
   signIn: (values: AuthValues) => Promise<void>
   signUp: (values: AuthValues) => Promise<{ needsEmailConfirmation: boolean }>
   resetPassword: (email: string) => Promise<void>
@@ -22,6 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [localSignedIn, setLocalSignedIn] = useState(false) // dev mode only
   const [ready, setReady] = useState(false)
+  const [role, setRole] = useState<UserRole | null>(null)
+  const [adminBlocked, setAdminBlocked] = useState(false)
 
   useEffect(() => {
     if (!supabase) {
@@ -35,6 +45,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  // Read the role (RLS lets a user read only their own row). Admins use the web panel only, so they are signed out here.
+  const userId = session?.user.id ?? null
+  useEffect(() => {
+    if (!supabase || !userId) {
+      setRole(null)
+      return
+    }
+    let cancelled = false
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled) return
+        const next = (data?.role as UserRole | undefined) ?? 'individual' // no row or read error: treat as individual, the API still checks the role
+        if (next === 'admin') {
+          setAdminBlocked(true)
+          supabase?.auth.signOut()
+          return
+        }
+        setRole(next)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [userId])
+
+  const clearAdminBlocked = useCallback(() => setAdminBlocked(false), [])
 
   const signIn = useCallback(async ({ email, password }: AuthValues) => {
     if (!supabase) return setLocalSignedIn(true)
@@ -65,8 +105,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, signedIn: supabase ? session !== null : localSignedIn, devMode: !supabase, signIn, signUp, resetPassword, signOut }),
-    [ready, session, localSignedIn, signIn, signUp, resetPassword, signOut],
+    () => ({
+      // With a saved session, wait for the role too, so the tabs never flash before the admin check.
+      ready: ready && (!session || role !== null),
+      signedIn: supabase ? session !== null && role !== null : localSignedIn,
+      user: session ? { email: session.user.email ?? null, name: (session.user.user_metadata?.name as string | undefined) ?? null } : null,
+      devMode: !supabase, role, adminBlocked, clearAdminBlocked, signIn, signUp, resetPassword, signOut }),
+    [ready, session, role, adminBlocked, clearAdminBlocked, localSignedIn, signIn, signUp, resetPassword, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
