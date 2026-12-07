@@ -11,8 +11,8 @@ type AddPieceScreenProps = {
   /** Saves the piece (real API is connected by B). */
   onSubmit: (piece: NewPieceInput) => void | Promise<void>
   onSaved: () => void
-  /** Opens the photo picker. Not connected yet: the box looks disabled until this is passed. */
-  onPickInvoice?: () => void
+  /** Opens the camera or gallery and returns the photo's file uri, or null when the user cancels. */
+  onPickInvoice?: () => Promise<string | null>
 }
 
 export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: AddPieceScreenProps) {
@@ -29,6 +29,7 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
   const [saved, setSaved] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [invoiceUri, setInvoiceUri] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   // Switching the app language also switches the digits already typed in the date field.
@@ -50,6 +51,7 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
         makingCharge: making.trim() ? toNumber(making) : undefined,
         date: parseDisplayDate(date) ?? date,
         shopName: shop.trim() || undefined,
+        invoiceUri: invoiceUri ?? undefined,
       })
       setSaved(true)
       timer.current = setTimeout(onSaved, 650)
@@ -105,16 +107,19 @@ export function AddPieceScreen({ onBack, onSubmit, onSaved, onPickInvoice }: Add
           accessibilityRole="button"
           accessibilityLabel={t('uploadTitle')}
           accessibilityState={{ disabled: !onPickInvoice }}
-          onPress={onPickInvoice}
+          onPress={async () => {
+            const picked = await onPickInvoice?.()
+            if (picked) setInvoiceUri(picked)
+          }}
           style={{ opacity: onPickInvoice ? 1 : 0.6 }}
         >
           <Card flat style={{ minHeight: spacing[12] * 2, alignItems: 'center', justifyContent: 'center', padding: spacing[4], gap: spacing[1], borderStyle: 'dashed', borderRadius: radius.card }}>
             <View style={{ width: layout.touchTarget, height: layout.touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.cardRaised }}>
               <Icon name="camera" color={colors.goldSoft} />
             </View>
-            <Text variant="label">{t('uploadTitle')}</Text>
+            <Text variant="label">{invoiceUri ? t('invoiceAttached') : t('uploadTitle')}</Text>
             <Text variant="caption" tone="muted">
-              {t('uploadHint')}
+              {invoiceUri ? t('invoiceChange') : t('uploadHint')}
             </Text>
           </Card>
         </Pressable>

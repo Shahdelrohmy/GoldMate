@@ -1,6 +1,7 @@
 // The ONLY place screens get data from. EXPO_PUBLIC_USE_MOCK=true -> JSON files in ./mock, otherwise the Node API.
 // Both modes return the same screen types, so switching the flag never changes a screen.
 import type { Language } from '../i18n'
+import { supabase } from '../lib/supabase'
 import type {
   BreakEvenCalcInput,
   BreakEvenResult,
@@ -106,7 +107,32 @@ export async function getVaultSummary(): Promise<VaultSummary> {
   return toVaultSummary(await apiFetch<VaultSummaryDto>('/vault/summary'))
 }
 
+const INVOICE_TYPES: Record<string, { ext: string; mime: string }> = {
+  jpg: { ext: 'jpg', mime: 'image/jpeg' },
+  jpeg: { ext: 'jpg', mime: 'image/jpeg' },
+  png: { ext: 'png', mime: 'image/png' },
+  webp: { ext: 'webp', mime: 'image/webp' },
+}
+
+/**
+ * Uploads one invoice photo to the private `invoices` bucket as <user id>/<random name>. Returns that path.
+ * The user's own token is used, so the storage policy only allows their own folder. Never logs the image or its path.
+ */
+async function uploadInvoice(uri: string): Promise<string> {
+  if (!supabase) throw new Error('Sign in is needed to upload an invoice')
+  const { data } = await supabase.auth.getUser()
+  if (!data.user) throw new Error('Sign in is needed to upload an invoice')
+  const found = INVOICE_TYPES[(uri.split('?')[0].split('.').pop() ?? '').toLowerCase()] ?? INVOICE_TYPES.jpg
+  const path = `${data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${found.ext}`
+  const bytes = await (await fetch(uri)).arrayBuffer()
+  const { error } = await supabase.storage.from('invoices').upload(path, bytes, { contentType: found.mime })
+  if (error) throw error
+  return path
+}
+
 export async function addVaultRecord(piece: NewPieceInput): Promise<void> {
+  // Real mode: upload first. If the upload fails nothing is saved and the screen shows the error, so the user can retry.
+  const invoicePath = !USE_MOCK && piece.invoiceUri ? await uploadInvoice(piece.invoiceUri) : null
   const body: GoldRecordInput = {
     piece_type: piece.type,
     karat: piece.karat,
@@ -115,13 +141,20 @@ export async function addVaultRecord(piece: NewPieceInput): Promise<void> {
     making_charge_piasters: piece.makingCharge != null ? toPiasters(piece.makingCharge) : null,
     purchased_on: piece.date,
     shop_name: piece.shopName ?? null,
+    invoice_image_path: invoicePath,
   }
   if (USE_MOCK) {
     await delay()
     mockVault = [...mockVault, { ...body, id: String(Date.now()), source: 'manual', created_at: new Date().toISOString() }]
     return
   }
-  await apiFetch<GoldRecord>('/vault/records', { method: 'POST', body })
+  try {
+    await apiFetch<GoldRecord>('/vault/records', { method: 'POST', body })
+  } catch (error) {
+    // The record was not saved, so do not leave its image behind without an owner record.
+    if (invoicePath && supabase) await supabase.storage.from('invoices').remove([invoicePath]).catch(() => {})
+    throw error
+  }
 }
 
 // ---------- Account rights (F-05) ----------

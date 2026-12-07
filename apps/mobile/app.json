@@ -26,6 +26,13 @@
     "plugins": [
       "expo-router",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "GoldMate needs your photos so you can attach an invoice to a gold piece.",
+          "cameraPermission": "GoldMate needs the camera so you can photograph an invoice."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",

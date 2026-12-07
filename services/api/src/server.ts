@@ -5,6 +5,7 @@ import { saveGoldPrice } from './db/goldPrices.js'
 import { createAccountRepo } from './db/account.js'
 import { createConsentsRepo } from './db/consents.js'
 import { createAdminClient } from './db/supabase.js'
+import { createPriceRangesRepo } from './db/priceRanges.js'
 import { createVaultRepo } from './db/vault.js'
 import { createZakatRepo } from './db/zakat.js'
 import { createSupabaseVerifier } from './services/auth.js'
@@ -21,6 +22,7 @@ const app = createApp({
   zakatRepo: createZakatRepo(supabase),
   consentsRepo: createConsentsRepo(supabase),
   accountRepo: createAccountRepo(supabase),
+  priceRangesRepo: createPriceRangesRepo(supabase),
 })
 
 if (env.priceJobEnabled) {

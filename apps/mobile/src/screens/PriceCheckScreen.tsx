@@ -23,12 +23,14 @@ export function PriceCheckScreen({ onBack, onCheck }: PriceCheckScreenProps) {
   const [total, setTotal] = useState('38440')
   const [making, setMaking] = useState('1120')
   const [result, setResult] = useState<PriceCheckResult | null>(null)
+  const [noRange, setNoRange] = useState(false) // the API has no usual range for this type and weight yet (404 no_range)
 
   const valid = toNumber(weight) > 0 && toNumber(total) > 0 && making.trim() !== '' && toNumber(making) >= 0
 
   useEffect(() => {
     if (!valid) {
       setResult(null)
+      setNoRange(false)
       return
     }
     let cancelled = false
@@ -39,14 +41,22 @@ export function PriceCheckScreen({ onBack, onCheck }: PriceCheckScreenProps) {
       totalPrice: toNumber(total),
       makingCharge: toNumber(making),
     })
-      .then((value) => !cancelled && setResult(value))
-      .catch(() => !cancelled && setResult(null))
+      .then((value) => {
+        if (cancelled) return
+        setResult(value)
+        setNoRange(false)
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return
+        setResult(null)
+        setNoRange((error as { code?: string } | null)?.code === 'no_range')
+      })
     return () => {
       cancelled = true
     }
   }, [type, karat, weight, total, making, valid, onCheck])
 
-  const message = result ? { ok: t('checkOk'), high: t('checkHigh'), low: t('checkLow') }[result.status] : t('enterValid')
+  const message = result ? { ok: t('checkOk'), high: t('checkHigh'), low: t('checkLow') }[result.status] : noRange ? t('noRange') : t('enterValid')
   const messageTone = !result ? 'default' : result.status === 'ok' ? 'profit' : result.status === 'high' ? 'warning' : 'loss'
 
   return (
