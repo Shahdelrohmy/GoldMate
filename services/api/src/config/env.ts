@@ -2,12 +2,22 @@ import { z } from 'zod'
 
 // Reads and validates environment variables once, at startup.
 // Supabase renamed its keys: "secret key" (new) = "service_role key" (legacy). Either works here.
+
+// .env.example ships these two names with an empty value, so "" means "not set" (the default URL is used).
+const optionalUrl = z.preprocess((value) => (value === '' ? undefined : value), z.url().optional())
+
 const schema = z
   .object({
     PORT: z.coerce.number().int().positive().default(3000),
     SUPABASE_URL: z.url(),
     SUPABASE_SECRET_KEY: z.string().min(1).optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    // The hourly price job (F-07). OFF by default: only ONE running API should turn it on,
+    // otherwise every developer's machine would add its own price row every hour.
+    PRICE_JOB_ENABLED: z.enum(['true', 'false']).default('false'),
+    // Price sources (F-07). Optional: the defaults are in services/priceFetcher.ts.
+    GOLD_PRICE_API_URL: optionalUrl,
+    FX_API_URL: optionalUrl,
   })
   .refine((v) => v.SUPABASE_SECRET_KEY !== undefined || v.SUPABASE_SERVICE_ROLE_KEY !== undefined, {
     message: 'Set SUPABASE_SECRET_KEY (or the legacy SUPABASE_SERVICE_ROLE_KEY)',
@@ -19,6 +29,12 @@ export type Env = {
   supabaseUrl: string
   /** Backend-only key. It bypasses Row Level Security: never send it to the mobile app or the Admin web. */
   supabaseSecretKey: string
+  /** True only when PRICE_JOB_ENABLED=true. */
+  priceJobEnabled: boolean
+  /** undefined = use the default gold price URL. */
+  goldPriceApiUrl: string | undefined
+  /** undefined = use the default USD/EGP URL. */
+  fxApiUrl: string | undefined
 }
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
@@ -30,5 +46,12 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   const v = parsed.data
   const key = v.SUPABASE_SECRET_KEY ?? v.SUPABASE_SERVICE_ROLE_KEY
   if (key === undefined) throw new Error('Invalid environment: missing Supabase secret key')
-  return { port: v.PORT, supabaseUrl: v.SUPABASE_URL, supabaseSecretKey: key }
+  return {
+    port: v.PORT,
+    supabaseUrl: v.SUPABASE_URL,
+    supabaseSecretKey: key,
+    priceJobEnabled: v.PRICE_JOB_ENABLED === 'true',
+    goldPriceApiUrl: v.GOLD_PRICE_API_URL,
+    fxApiUrl: v.FX_API_URL,
+  }
 }

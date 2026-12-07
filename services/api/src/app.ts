@@ -1,12 +1,17 @@
-
 import express, { type Express } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { ConsentsRepo } from './db/consents.js'
 import type { VaultRepo } from './db/vault.js'
+import type { ZakatRepo } from './db/zakat.js'
 import { errorHandler, notFound } from './middleware/error.js'
+import { adminPricesRouter } from './routes/adminPrices.js'
+import { calculatorsRouter } from './routes/calculators.js'
+import { consentsRouter } from './routes/consents.js'
 import { healthRouter } from './routes/health.js'
 import { meRouter } from './routes/me.js'
 import { pricesRouter } from './routes/prices.js'
 import { vaultRouter } from './routes/vault.js'
+import { zakatRouter } from './routes/zakat.js'
 import type { TokenVerifier } from './services/auth.js'
 
 // Builds the Express app. No listening and no env reads here, so tests can create it freely.
@@ -14,6 +19,8 @@ export function createApp(deps: {
   verifyToken: TokenVerifier
   supabase?: SupabaseClient
   vaultRepo?: VaultRepo
+  zakatRepo?: ZakatRepo
+  consentsRepo?: ConsentsRepo
 }): Express {
   const app = express()
   app.disable('x-powered-by')
@@ -22,8 +29,11 @@ export function createApp(deps: {
   app.use(healthRouter())
   app.use(meRouter(deps.verifyToken))
   if (deps.supabase) app.use(pricesRouter(deps.verifyToken, deps.supabase))
-  if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo))
-  // Next routers go here: zakat, calculators (see contracts/openapi.yaml).
+  if (deps.supabase) app.use(adminPricesRouter(deps.verifyToken, deps.supabase))
+  if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
+  if (deps.vaultRepo) app.use(calculatorsRouter(deps.verifyToken, deps.vaultRepo))
+  if (deps.vaultRepo && deps.zakatRepo) app.use(zakatRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
+  if (deps.consentsRepo) app.use(consentsRouter(deps.verifyToken, deps.consentsRepo))
 
   app.use(notFound)
   app.use(errorHandler)
