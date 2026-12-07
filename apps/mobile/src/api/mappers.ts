@@ -86,14 +86,16 @@ export function toZakatStatus(dto: ZakatStatusDto, language: Language): ZakatSta
   const base: ZakatStatus = { pureGoldG: dto.pure_weight_g, nisabG: dto.nisab_g, aboveNisab: dto.above_nisab }
   if (!dto.above_nisab) return base
   const start = hijriLabel(dto.hawl_start_gregorian, dto.hawl_start_hijri, language)
+  // The API sends the hawl end (contract 1.4.0). Older mock files only have days_remaining, so keep that as a fallback.
   const end =
-    dto.days_remaining != null
+    hijriLabel(dto.hawl_end_gregorian, dto.hawl_end_hijri, language) ??
+    (dto.days_remaining != null
       ? new Date(Date.now() + dto.days_remaining * 86_400_000).toLocaleDateString(locale(language), {
           day: 'numeric',
           month: 'long',
           year: 'numeric',
         })
-      : undefined
+      : undefined)
   return {
     ...base,
     ratePct: dto.rate_pct,

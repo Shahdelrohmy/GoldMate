@@ -59,7 +59,11 @@ export type ZakatStatusDto = {
   above_nisab: boolean
   hawl_start_gregorian?: string | null
   hawl_start_hijri?: string | null
+  hawl_end_gregorian?: string | null
+  hawl_end_hijri?: string | null
   days_remaining?: number | null
+  is_due?: boolean
+  is_estimate?: boolean
   zakat_due_piasters?: number | null
   disclaimer?: string
 }
