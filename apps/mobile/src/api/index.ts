@@ -124,8 +124,11 @@ async function uploadInvoice(uri: string): Promise<string> {
   if (!data.user) throw new Error('Sign in is needed to upload an invoice')
   const found = INVOICE_TYPES[(uri.split('?')[0].split('.').pop() ?? '').toLowerCase()] ?? INVOICE_TYPES.jpg
   const path = `${data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${found.ext}`
-  const bytes = await (await fetch(uri)).arrayBuffer()
-  const { error } = await supabase.storage.from('invoices').upload(path, bytes, { contentType: found.mime })
+  // On a phone, fetch(uri).arrayBuffer() can return a tiny broken file (a 14-byte upload was seen on 2026-12-07).
+  // A FormData part with { uri, name, type } makes React Native stream the real file.
+  const form = new FormData()
+  form.append('file', { uri, name: path.split('/')[1], type: found.mime } as unknown as Blob)
+  const { error } = await supabase.storage.from('invoices').upload(path, form, { contentType: found.mime })
   if (error) throw error
   return path
 }
