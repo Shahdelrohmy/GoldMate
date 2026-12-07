@@ -1,13 +1,17 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.5.0
+  version: 1.6.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
     dates are ISO 8601. Every price is an estimate and the response says so.
     Decision: the Spread is a FIXED amount per gram of 24K gold, in piasters (stored in app_settings as
     `default_spread_piasters_per_gram`, edited by the Admin). Source: Month1_Detailed_Tasks.md, calculations 6 and 8.
+    Decision (v1.6.0): every gram price the API returns or uses is the international price (ounce x USD/EGP / 31.1035) raised by the
+    LOCAL MARKET PREMIUM: a percentage in app_settings (`local_market_premium_pct`, 0 to 50, edited by the Admin; missing = 0). It is applied
+    to /prices/latest, /prices/history, the Vault summary, the calculators, the price check and the zakat value, so they all agree. The
+    response shapes do not change. The Spread is still applied after it, only to selling and break-even numbers.
     Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
     unauthorized (401), forbidden (403), not_found (404), price_unavailable (404, no price row yet), no_range (404, no price range yet),
     internal_error (500). Every endpoint except /health needs the Supabase token, so any of them can answer 401.

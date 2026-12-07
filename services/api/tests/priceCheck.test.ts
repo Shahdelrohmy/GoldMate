@@ -18,7 +18,7 @@ function setup(price: typeof PRICE | null = PRICE, range: PriceRange | null = RA
   const find = vi.fn(async () => range)
   const app = createApp({
     verifyToken,
-    vaultRepo: { latestPrice: async () => price } as unknown as VaultRepo,
+    vaultRepo: { latestPrice: async () => price, setting: async () => null } as unknown as VaultRepo,
     priceRangesRepo: { find } as PriceRangesRepo,
   })
   const post = (body: unknown, auth = true) => {

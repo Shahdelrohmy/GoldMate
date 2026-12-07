@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { GoldRecord, GoldRecordFields, VaultRepo } from '../db/vault.js'
 import { gramPrice24Piasters } from '../domain/gold.js'
+import { readPremiumPct } from './marketPremium.js'
 import { computeVaultSummary } from '../domain/vault.js'
 import { AppError } from '../middleware/error.js'
 
@@ -88,10 +89,11 @@ async function deleteInvoiceIfUnused(repo: VaultRepo, ownerId: string, path: str
 
 /** The 8 Vault numbers, in the VaultSummary shape of contracts/openapi.yaml. */
 export async function getSummary(repo: VaultRepo, ownerId: string) {
-  const [records, price, setting] = await Promise.all([
+  const [records, price, setting, premiumPct] = await Promise.all([
     repo.list(ownerId),
     repo.latestPrice(),
     repo.setting(SPREAD_SETTING_KEY),
+    readPremiumPct((key) => repo.setting(key)),
   ])
   if (!price) throw new AppError(404, 'price_unavailable', 'No price data available')
 
@@ -104,7 +106,7 @@ export async function getSummary(repo: VaultRepo, ownerId: string) {
 
   const summary = computeVaultSummary(
     records.map((r) => ({ weightG: r.weight_g, karat: r.karat, pricePiasters: r.price_piasters })),
-    gramPrice24Piasters(price.ounceUsd, price.usdEgp),
+    gramPrice24Piasters(price.ounceUsd, price.usdEgp, premiumPct),
     spread.data,
   )
 

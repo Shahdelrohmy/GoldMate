@@ -2,6 +2,7 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createApp } from '../src/app.js'
+import { withSettings } from './helpers/withSettings.js'
 import type { AuthUser, TokenVerifier } from '../src/services/auth.js'
 
 const users: Record<string, AuthUser> = {
@@ -36,7 +37,7 @@ function fakeSupabase(insertError: { message: string } | null = null) {
   builder.order.mockReturnValue(builder)
   builder.limit.mockReturnValue(builder)
 
-  const client = { from: vi.fn(() => builder) } as unknown as SupabaseClient
+  const client = withSettings({ from: vi.fn(() => builder) } as unknown as SupabaseClient)
 
   return { client, inserted }
 }

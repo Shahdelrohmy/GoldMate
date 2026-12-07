@@ -49,3 +49,19 @@ describe('gold formulas', () => {
     expect(() => goldValuePiasters(8, 21, Number.MAX_VALUE)).toThrow(RangeError)
   })
 })
+
+describe('gramPrice24Piasters with the local market premium', () => {
+  it('0 or no premium is the pure international price', () => {
+    expect(gramPrice24Piasters(3650, 54.693)).toBe(641823)
+    expect(gramPrice24Piasters(3650, 54.693, 0)).toBe(641823)
+  })
+
+  it('a premium of 3.34% raises the price by 3.34%', () => {
+    expect(gramPrice24Piasters(3650, 54.693, 3.34)).toBe(663260)
+  })
+
+  it('rejects a negative or non-finite premium', () => {
+    expect(() => gramPrice24Piasters(3650, 54.693, -1)).toThrow(RangeError)
+    expect(() => gramPrice24Piasters(3650, 54.693, Number.NaN)).toThrow(RangeError)
+  })
+})

@@ -52,8 +52,9 @@ export function fakeVaultRepo(
     async latestPrice() {
       return options.price ?? null
     },
-    async setting() {
-      return options.spread ?? null
+    async setting(key: string) {
+      // Only the Spread is faked here. Every other setting (e.g. the local market premium) answers "no row".
+      return key === 'default_spread_piasters_per_gram' ? (options.spread ?? null) : null
     },
   }
 }

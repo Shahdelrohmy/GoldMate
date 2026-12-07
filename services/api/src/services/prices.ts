@@ -14,6 +14,16 @@ import {
 } from '../domain/priceHistory.js'
 import { getGoldPricesSince, getLatestGoldPrice } from '../db/goldPrices.js'
 import { AppError } from '../middleware/error.js'
+import { readPremiumPct } from './marketPremium.js'
+
+// The premium is read from app_settings on every request, so it is always the latest Admin value.
+async function currentPremiumPct(client: SupabaseClient): Promise<number> {
+  return readPremiumPct(async (key) => {
+    const { data, error } = await client.from('app_settings').select('value').eq('key', key).maybeSingle()
+    if (error) throw new Error(`read app setting: ${error.message}`)
+    return data?.value ?? null
+  })
+}
 
 export async function getLatestPriceSnapshot(client: SupabaseClient) {
   const latestPrice = await getLatestGoldPrice(client)
@@ -29,6 +39,7 @@ export async function getLatestPriceSnapshot(client: SupabaseClient) {
   const gram24 = gramPrice24Piasters(
     latestPrice.ounceUsd,
     latestPrice.usdEgp,
+    await currentPremiumPct(client),
   )
 
   return {
@@ -57,11 +68,12 @@ export async function getPriceHistory(
     client,
     rangeStart(range, now).toISOString(),
   )
+  const premiumPct = await currentPremiumPct(client)
 
   const allPoints: HistoryPoint[] = rows.map((row) => ({
     at: row.fetchedAt,
     gram_price_piasters: gramPricePiasters(
-      gramPrice24Piasters(row.ounceUsd, row.usdEgp),
+      gramPrice24Piasters(row.ounceUsd, row.usdEgp, premiumPct),
       karat,
     ),
   }))

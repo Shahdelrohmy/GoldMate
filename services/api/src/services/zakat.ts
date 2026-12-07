@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { VaultRepo } from '../db/vault.js'
 import type { ZakatRepo } from '../db/zakat.js'
 import { gramPrice24Piasters } from '../domain/gold.js'
+import { readPremiumPct } from './marketPremium.js'
 import { computeZakatStatus, decideHawl, findHawlStart, totalPureMg, type ZakatRecord } from '../domain/zakat.js'
 import { AppError } from '../middleware/error.js'
 import { todayInEgypt } from './vaultInput.js'
@@ -79,10 +80,11 @@ export async function refreshHawl(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, us
 
 /** The zakat status of one user. `now` is a parameter only so tests can fix the date. */
 export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, userId: string, now: Date = new Date()) {
-  const [hawl, price, ratePct] = await Promise.all([
+  const [hawl, price, ratePct, premiumPct] = await Promise.all([
     refreshHawl(vaultRepo, zakatRepo, userId, now),
     vaultRepo.latestPrice(),
     readRatePct(vaultRepo),
+    readPremiumPct((key) => vaultRepo.setting(key)),
   ])
 
   if (!price) {
@@ -95,7 +97,7 @@ export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo,
     ratePct,
     hawlStartOn: hawl.hawlStartOn,
     today: todayInEgypt(now),
-    gram24Piasters: gramPrice24Piasters(price.ounceUsd, price.usdEgp),
+    gram24Piasters: gramPrice24Piasters(price.ounceUsd, price.usdEgp, premiumPct),
   })
 
   return {

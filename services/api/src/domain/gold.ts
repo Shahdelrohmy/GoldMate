@@ -24,12 +24,20 @@ export function isKarat(value: number): value is Karat {
   return value === 24 || value === 21 || value === 18
 }
 
-/** gram_24 = (ounce_price_USD x USD_to_EGP) / 31.1035, in piasters per gram. */
-export function gramPrice24Piasters(ounceUsd: number, usdEgp: number): number {
+/**
+ * gram_24 = (ounce_price_USD x USD_to_EGP) / 31.1035 x (1 + premium / 100), in piasters per gram.
+ * `premiumPct` is the local market premium over the international price (app_settings, edited by the Admin).
+ * 0 means no premium: the pure international price.
+ */
+export function gramPrice24Piasters(ounceUsd: number, usdEgp: number, premiumPct = 0): number {
   assertPositiveFinite(ounceUsd, 'ounceUsd')
   assertPositiveFinite(usdEgp, 'usdEgp')
 
-  const result = Math.round((ounceUsd * usdEgp * 100) / OUNCE_GRAMS)
+  if (!Number.isFinite(premiumPct) || premiumPct < 0) {
+    throw new RangeError('premiumPct must be 0 or more')
+  }
+
+  const result = Math.round(((ounceUsd * usdEgp * 100) / OUNCE_GRAMS) * (1 + premiumPct / 100))
 
   if (!Number.isSafeInteger(result)) {
     throw new RangeError('calculated gram price is outside the safe integer range')

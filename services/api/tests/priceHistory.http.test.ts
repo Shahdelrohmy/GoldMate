@@ -2,6 +2,7 @@ import request from 'supertest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createApp } from '../src/app.js'
+import { withSettings } from './helpers/withSettings.js'
 import type { AuthUser, TokenVerifier } from '../src/services/auth.js'
 
 const users: Record<string, AuthUser> = {
@@ -52,7 +53,7 @@ function fakeSupabase(rows: Row[], error: { message: string } | null = null) {
     return { data: matching.slice(from, to + 1), error: null }
   })
 
-  const client = { from: vi.fn(() => builder) } as unknown as SupabaseClient
+  const client = withSettings({ from: vi.fn(() => builder) } as unknown as SupabaseClient)
 
   return { client, seen }
 }

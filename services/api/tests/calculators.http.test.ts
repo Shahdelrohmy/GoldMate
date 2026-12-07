@@ -18,9 +18,10 @@ const BUY_SELL = '/calculators/buy-sell'
 const BREAK_EVEN = '/calculators/break-even'
 const MAKING = '/calculators/making-charge'
 
-function repoWith(price: typeof PRICE | null = PRICE, spread: unknown = 3000) {
+// Settings answer by key: the Spread, and the local market premium (null = no premium).
+function repoWith(price: typeof PRICE | null = PRICE, spread: unknown = 3000, premium: unknown = null) {
   const latestPrice = vi.fn(async () => price)
-  const setting = vi.fn(async () => spread)
+  const setting = vi.fn(async (key: string) => (key === 'local_market_premium_pct' ? premium : spread))
   const repo = { latestPrice, setting } as unknown as VaultRepo
 
   return { repo, latestPrice, setting }
@@ -182,7 +183,8 @@ describe('POST /calculators/buy-sell', () => {
 
   it('reads the Spread from app_settings on every request', async () => {
     const { repo, setting } = repoWith()
-    setting.mockResolvedValueOnce(3000).mockResolvedValueOnce(5000)
+    const spreads = [3000, 5000]
+    setting.mockImplementation(async (key: string) => (key === 'local_market_premium_pct' ? null : spreads.shift()))
 
     const first = await post(repo, BUY_SELL, { weight_g: 10, karat: 24 })
     const second = await post(repo, BUY_SELL, { weight_g: 10, karat: 24 })
@@ -239,7 +241,7 @@ describe('POST /calculators/making-charge', () => {
     const res = await post(repo, MAKING, { weight_g: 8, karat: 21, total_price_piasters: 4542761 })
 
     expect(res.status).toBe(200)
-    expect(setting).not.toHaveBeenCalled()
+    expect(setting).not.toHaveBeenCalledWith('default_spread_piasters_per_gram')
   })
 })
 

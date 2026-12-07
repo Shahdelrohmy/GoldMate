@@ -3,6 +3,7 @@ import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createApp } from '../src/app.js'
+import { withSettings } from './helpers/withSettings.js'
 import { requireAuth, requireRole } from '../src/middleware/auth.js'
 import { errorHandler } from '../src/middleware/error.js'
 import type { AuthUser, TokenVerifier } from '../src/services/auth.js'
@@ -49,9 +50,9 @@ query.select.mockReturnValue(query)
 query.order.mockReturnValue(query)
 query.limit.mockReturnValue(query)
 
-const supabase = {
+const supabase = withSettings({
   from: vi.fn(() => query),
-} as unknown as SupabaseClient
+} as unknown as SupabaseClient)
 
 describe('GET /health', () => {
   it('returns ok without a token', async () => {

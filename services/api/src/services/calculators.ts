@@ -4,6 +4,7 @@ import { computeBreakEven, computeBuySell, computeMakingCharge } from '../domain
 import { gramPrice24Piasters } from '../domain/gold.js'
 import { AppError } from '../middleware/error.js'
 import type { BreakEvenInput, BuySellInput, MakingChargeInput } from './calculatorsInput.js'
+import { readPremiumPct } from './marketPremium.js'
 import { SPREAD_SETTING_KEY } from './vault.js'
 
 // The latest 24K gram price. 404 when there is no price yet.
@@ -14,7 +15,7 @@ async function latestGram24(repo: VaultRepo): Promise<number> {
     throw new AppError(404, 'price_unavailable', 'No price data available')
   }
 
-  return gramPrice24Piasters(price.ounceUsd, price.usdEgp)
+  return gramPrice24Piasters(price.ounceUsd, price.usdEgp, await readPremiumPct((key) => repo.setting(key)))
 }
 
 // The Spread is read from app_settings on every request, so it is always the latest Admin value.

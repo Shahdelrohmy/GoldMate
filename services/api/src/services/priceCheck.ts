@@ -5,6 +5,7 @@ import { computeMakingCharge } from '../domain/calculators.js'
 import { gramPrice24Piasters } from '../domain/gold.js'
 import { classifyMakingPct, makingPct } from '../domain/priceCheck.js'
 import { AppError } from '../middleware/error.js'
+import { readPremiumPct } from './marketPremium.js'
 
 // Price Reasonableness Check (F-16). Coins and bars only. Rules: contracts/openapi.yaml (POST /price-check).
 
@@ -41,8 +42,10 @@ export async function priceCheck(vaultRepo: VaultRepo, rangesRepo: PriceRangesRe
     throw new AppError(404, 'no_range', 'No usual range for this type and weight yet')
   }
 
+  const premiumPct = await readPremiumPct((key) => vaultRepo.setting(key))
+
   try {
-    const gram24 = gramPrice24Piasters(price.ounceUsd, price.usdEgp)
+    const gram24 = gramPrice24Piasters(price.ounceUsd, price.usdEgp, premiumPct)
     const piece = computeMakingCharge(
       { weightG: input.weight_g, karat: input.karat, totalPricePiasters: input.total_price_piasters },
       gram24,
