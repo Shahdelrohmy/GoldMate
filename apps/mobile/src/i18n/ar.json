@@ -224,5 +224,7 @@
   "accountDevMode": "وضع التجربة (مش متوصل بـ Supabase)",
   "profileName": "الاسم",
   "profileSaved": "اتحفظ",
-  "accountShopPending": "حسابات المحلات بتتفعّل بعد مراجعة الترخيص (لاحقاً)."
+  "accountShopPending": "حسابات المحلات بتتفعّل بعد مراجعة الترخيص (لاحقاً).",
+  "adminWebOnlyTitle": "لوحة الأدمن من الويب بس",
+  "adminWebOnlyBody": "حساب الأدمن مش بيشتغل من التطبيق. ادخل من لوحة الإدارة على الويب."
 }

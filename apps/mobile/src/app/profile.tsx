@@ -5,8 +5,10 @@ import { ProfileScreen } from '../screens'
 
 export default function ProfileRoute() {
   const router = useRouter()
-  const { user, devMode, signOut } = useAuth()
-  const { accountType } = useOnboarding()
+  const { user, devMode, role, signOut } = useAuth()
+  const { accountType: chosenType } = useOnboarding()
+  // Real role from the server. The onboarding choice is only used in dev mode (no Supabase).
+  const accountType = devMode ? chosenType : role === 'shop' ? 'shop' : 'individual'
   return (
     <ProfileScreen
       onBack={() => router.back()}

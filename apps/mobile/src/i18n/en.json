@@ -224,5 +224,7 @@
   "accountDevMode": "Dev mode (not connected to Supabase)",
   "profileName": "Name",
   "profileSaved": "Saved",
-  "accountShopPending": "Shop accounts are activated after license review (coming later)."
+  "accountShopPending": "Shop accounts are activated after license review (coming later).",
+  "adminWebOnlyTitle": "Admin Panel is web only",
+  "adminWebOnlyBody": "Admin accounts cannot use the app. Please sign in from the web Admin Panel."
 }
