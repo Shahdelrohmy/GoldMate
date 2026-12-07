@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
-import { getVaultRecord } from '../../api'
+import { getInvoiceUrl, getVaultRecord } from '../../api'
 import { ApiError } from '../../api/client'
 import { useAsyncData } from '../../hooks/use-async-data'
 import { PieceDetailScreen } from '../../screens'
@@ -20,5 +20,9 @@ export default function PieceDetailRoute() {
     [id],
     (d) => d === null,
   )
-  return <PieceDetailScreen status={status} piece={data ?? undefined} onBack={() => router.back()} onRetry={retry} />
+  // The invoice photo is private: ask for a temporary link only once the piece is known to have one.
+  const invoicePath = data?.invoicePath
+  const invoice = useAsyncData(async () => (invoicePath ? getInvoiceUrl(invoicePath) : null), [invoicePath])
+  const invoiceUrl = invoice.status === 'loading' ? undefined : invoice.status === 'error' ? null : (invoice.data ?? null)
+  return <PieceDetailScreen status={status} piece={data ?? undefined} onBack={() => router.back()} onRetry={retry} invoiceUrl={invoiceUrl} />
 }

@@ -170,6 +170,16 @@ export async function deleteMyAccount(): Promise<void> {
   await apiFetch<void>('/me', { method: 'DELETE' })
 }
 
+// ---------- Invoice photo ----------
+const INVOICE_URL_SECONDS = 600
+
+/** A temporary link (10 minutes) to see one invoice photo. The bucket is private: only the owner can create it. Null when it cannot be shown. */
+export async function getInvoiceUrl(path: string): Promise<string | null> {
+  if (USE_MOCK || !supabase) return null
+  const { data, error } = await supabase.storage.from('invoices').createSignedUrl(path, INVOICE_URL_SECONDS)
+  return error ? null : data.signedUrl
+}
+
 // ---------- Consents (F-05) ----------
 /** Whether activity tracking is allowed now (newest row wins). Mock mode keeps nothing on a server: false. */
 export async function getActivityConsent(): Promise<boolean> {

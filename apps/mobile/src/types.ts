@@ -27,6 +27,8 @@ export type VaultPiece = {
   /** Purchase date, "YYYY-MM-DD". */
   date: string
   shopName?: string
+  /** Path of the invoice photo in the private `invoices` bucket (<user id>/<file>). Absent when none was attached. */
+  invoicePath?: string
 }
 
 export type VaultSummary = {

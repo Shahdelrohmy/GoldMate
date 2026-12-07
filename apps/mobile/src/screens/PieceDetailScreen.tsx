@@ -1,3 +1,4 @@
+import { Image } from 'expo-image'
 import { View } from 'react-native'
 import { Badge, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
 import { useLanguage } from '../i18n'
@@ -11,10 +12,12 @@ type PieceDetailScreenProps = {
   piece?: VaultPiece
   onBack: () => void
   onRetry?: () => void
+  /** Temporary link to the invoice photo: undefined while loading, null when it cannot be shown. */
+  invoiceUrl?: string | null
 }
 
 // F-09: one Gold Record, read-only. Shows exactly what the user entered, no gold math here (the Backend does the math).
-export function PieceDetailScreen({ status, piece, onBack, onRetry }: PieceDetailScreenProps) {
+export function PieceDetailScreen({ status, piece, onBack, onRetry, invoiceUrl }: PieceDetailScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius, layout } = useTheme()
   const money = (value: number) => t('money', { value: formatNumber(value, language, 2) })
@@ -94,6 +97,26 @@ export function PieceDetailScreen({ status, piece, onBack, onRetry }: PieceDetai
           </View>
         ))}
       </Card>
+
+      {piece.invoicePath ? (
+        <Card flat style={{ padding: spacing[4], gap: spacing[3], marginTop: spacing[4] }}>
+          <Text variant="caption" tone="muted">
+            {t('invoiceTitle')}
+          </Text>
+          {invoiceUrl ? (
+            <Image
+              source={{ uri: invoiceUrl }}
+              contentFit="contain"
+              accessibilityLabel={t('invoiceTitle')}
+              style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: radius.md, backgroundColor: colors.cardRaised }}
+            />
+          ) : (
+            <Text variant="body" tone="muted">
+              {invoiceUrl === undefined ? t('loading') : t('invoiceUnavailable')}
+            </Text>
+          )}
+        </Card>
+      ) : null}
     </Screen>
   )
 }

@@ -133,6 +133,8 @@
   "checkLow": "Much lower than usual, double-check karat and weight",
   "enterValid": "Enter valid positive values",
   "noRange": "No usual range is available for this type and weight yet.",
+  "invoiceTitle": "Invoice photo",
+  "invoiceUnavailable": "The invoice photo could not be loaded.",
   "invoiceAttached": "Invoice photo attached",
   "invoiceChange": "Tap to change the photo",
   "takePhoto": "Take a photo",

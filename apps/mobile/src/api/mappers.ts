@@ -52,6 +52,7 @@ export function toVaultPiece(record: GoldRecord): VaultPiece {
     makingCharge: record.making_charge_piasters != null ? egp(record.making_charge_piasters) : undefined,
     date: record.purchased_on,
     shopName: record.shop_name ?? undefined,
+    invoicePath: record.invoice_image_path ?? undefined,
   }
 }
 
