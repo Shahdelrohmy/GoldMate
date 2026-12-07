@@ -11,9 +11,10 @@ type SettingsScreenProps = {
   /** Real export/delete are connected by B (F-05 endpoints). */
   onExport: () => void | Promise<void>
   onDelete: () => void
+  onOpenProfile: () => void
 }
 
-export function SettingsScreen({ preferences, onChange, onExport, onDelete }: SettingsScreenProps) {
+export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOpenProfile }: SettingsScreenProps) {
   const { t, language, setLanguage } = useLanguage()
   const { preference, setPreference } = useThemeContext()
   const { spacing } = useTheme()
@@ -37,6 +38,7 @@ export function SettingsScreen({ preferences, onChange, onExport, onDelete }: Se
       </Text>
 
       <View style={{ gap: spacing[4] }}>
+        <Button title={t('profileOpen')} variant="outline" fullWidth onPress={onOpenProfile} />
         <Card flat style={{ padding: spacing[4], gap: spacing[4] }}>
           {field(
             t('languageLabel'),

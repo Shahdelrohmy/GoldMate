@@ -8,6 +8,8 @@ type AuthContextValue = {
   /** False until the saved session has been read from the phone. */
   ready: boolean
   signedIn: boolean
+  /** Email and name of the signed-in user (null in dev mode or when signed out). */
+  user: { email: string | null; name: string | null } | null
   /** True when no Supabase keys are set: sign-in is faked locally so the screens can be tried. */
   devMode: boolean
   signIn: (values: AuthValues) => Promise<void>
@@ -65,7 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, signedIn: supabase ? session !== null : localSignedIn, devMode: !supabase, signIn, signUp, resetPassword, signOut }),
+    () => ({
+      ready,
+      signedIn: supabase ? session !== null : localSignedIn,
+      user: session ? { email: session.user.email ?? null, name: (session.user.user_metadata?.name as string | undefined) ?? null } : null,
+      devMode: !supabase, signIn, signUp, resetPassword, signOut }),
     [ready, session, localSignedIn, signIn, signUp, resetPassword, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

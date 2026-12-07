@@ -85,3 +85,24 @@ export type Preferences = {
   zakatReminders: boolean
   analyticsConsent: boolean
 }
+
+export type BuySellCalcInput = { weightG: number; karat: Karat; makingCharge?: number }
+export type BuySellResult = {
+  pureWeightG: number
+  gramPrice: number
+  goldValue: number
+  makingCharge: number
+  buyTotal: number
+  sellTotal: number
+  spreadPerGram: number
+}
+
+export type BreakEvenCalcInput = { weightG: number; karat: Karat; purchasePrice: number }
+export type BreakEvenResult = {
+  pureWeightG: number
+  spreadPerGram: number
+  breakEvenGram24: number
+  currentGram24: number
+  /** break-even minus current; positive = the price still has to rise */
+  difference: number
+}

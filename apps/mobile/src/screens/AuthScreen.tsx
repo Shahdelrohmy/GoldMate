@@ -8,9 +8,10 @@ export type AuthMode = 'login' | 'register'
 export type AuthValues = { name: string; email: string; password: string }
 
 type AuthScreenProps = {
-  /** Called only after the form passes validation. Real Supabase call is connected by B. */
+  /** Called only after the form passes validation. */
   onSubmit: (mode: AuthMode, values: AuthValues) => void | Promise<void>
-  onForgotPassword?: () => void
+  /** Gets the email typed so far (may be empty or invalid: the route checks it). */
+  onForgotPassword?: (email: string) => void
 }
 
 export function AuthScreen({ onSubmit, onForgotPassword }: AuthScreenProps) {
@@ -173,7 +174,7 @@ export function AuthScreen({ onSubmit, onForgotPassword }: AuthScreenProps) {
         {isLogin ? (
           <Pressable
             accessibilityRole="button"
-            onPress={onForgotPassword}
+            onPress={() => onForgotPassword?.(email.trim())}
             style={{ alignSelf: 'flex-end', minHeight: layout.touchTarget, justifyContent: 'center', marginTop: -spacing[2] }}
           >
             <Text variant="label" tone="gold">
