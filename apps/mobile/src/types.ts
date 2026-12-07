@@ -51,7 +51,7 @@ export type NewPieceInput = {
   makingCharge?: number
   date: string
   shopName?: string
-  /** Local photo of the invoice (file uri). It is uploaded to the private invoices bucket when the piece is saved. */
+  /** The invoice photo as a data URL ("data:image/jpeg;base64,..."). It is uploaded to the private invoices bucket when the piece is saved. */
   invoiceUri?: string
 }
 

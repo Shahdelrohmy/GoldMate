@@ -116,19 +116,24 @@ const INVOICE_TYPES: Record<string, { ext: string; mime: string }> = {
 
 /**
  * Uploads one invoice photo to the private `invoices` bucket as <user id>/<random name>. Returns that path.
+ * `dataUrl` is "data:<mime>;base64,<bytes>" (the picker gives the photo as base64: reading a file:// uri through
+ * fetch() returned a broken 14-byte file, and storage-js cannot read React Native's FormData).
  * The user's own token is used, so the storage policy only allows their own folder. Never logs the image or its path.
  */
-async function uploadInvoice(uri: string): Promise<string> {
+async function uploadInvoice(dataUrl: string): Promise<string> {
   if (!supabase) throw new Error('Sign in is needed to upload an invoice')
   const { data } = await supabase.auth.getUser()
   if (!data.user) throw new Error('Sign in is needed to upload an invoice')
-  const found = INVOICE_TYPES[(uri.split('?')[0].split('.').pop() ?? '').toLowerCase()] ?? INVOICE_TYPES.jpg
-  const path = `${data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${found.ext}`
-  // On a phone, fetch(uri).arrayBuffer() can return a tiny broken file (a 14-byte upload was seen on 2026-12-07).
-  // A FormData part with { uri, name, type } makes React Native stream the real file.
-  const form = new FormData()
-  form.append('file', { uri, name: path.split('/')[1], type: found.mime } as unknown as Blob)
-  const { error } = await supabase.storage.from('invoices').upload(path, form, { contentType: found.mime })
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl)
+  if (!match) throw new Error('The invoice photo must be a JPG, PNG or WebP image')
+  const [, mime, base64] = match
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+  if (bytes.length < 100) throw new Error('The invoice photo could not be read')
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
+  const path = `${data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
+  const { error } = await supabase.storage.from('invoices').upload(path, bytes.buffer, { contentType: mime })
   if (error) throw error
   return path
 }
