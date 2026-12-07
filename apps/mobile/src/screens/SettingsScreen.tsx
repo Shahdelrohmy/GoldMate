@@ -10,7 +10,7 @@ type SettingsScreenProps = {
   onChange: (next: Preferences) => void
   /** Real export/delete are connected by B (F-05 endpoints). */
   onExport: () => void | Promise<void>
-  onDelete: () => void
+  onDelete: () => void | Promise<void>
   onOpenProfile: () => void
 }
 

@@ -1,5 +1,6 @@
 import express, { type Express } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
 import type { VaultRepo } from './db/vault.js'
 import type { ZakatRepo } from './db/zakat.js'
@@ -21,13 +22,14 @@ export function createApp(deps: {
   vaultRepo?: VaultRepo
   zakatRepo?: ZakatRepo
   consentsRepo?: ConsentsRepo
+  accountRepo?: AccountRepo
 }): Express {
   const app = express()
   app.disable('x-powered-by')
   app.use(express.json({ limit: '1mb' }))
 
   app.use(healthRouter())
-  app.use(meRouter(deps.verifyToken))
+  app.use(meRouter(deps.verifyToken, deps.accountRepo, deps.consentsRepo))
   if (deps.supabase) app.use(pricesRouter(deps.verifyToken, deps.supabase))
   if (deps.supabase) app.use(adminPricesRouter(deps.verifyToken, deps.supabase))
   if (deps.vaultRepo) app.use(vaultRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))

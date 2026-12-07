@@ -124,6 +124,19 @@ export async function addVaultRecord(piece: NewPieceInput): Promise<void> {
   await apiFetch<GoldRecord>('/vault/records', { method: 'POST', body })
 }
 
+// ---------- Account rights (F-05) ----------
+/** All my data as JSON text. Mock mode has no server, so it answers with a small placeholder. */
+export async function exportMyData(): Promise<string> {
+  if (USE_MOCK) return JSON.stringify({ note: 'Mock mode: no server data' }, null, 2)
+  return JSON.stringify(await apiFetch<unknown>('/me/export'), null, 2)
+}
+
+/** Deletes the account and all its data on the server. Cannot be undone. */
+export async function deleteMyAccount(): Promise<void> {
+  if (USE_MOCK) return
+  await apiFetch<void>('/me', { method: 'DELETE' })
+}
+
 // ---------- Zakat (F-14) ----------
 // In mock mode the zakat screen can show both states (the Settings/dev switch is not needed any more).
 export async function getZakatStatus(language: Language, mockAboveNisab = true): Promise<ZakatStatus> {

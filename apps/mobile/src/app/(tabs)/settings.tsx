@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
-import { Share } from 'react-native'
+import { Alert, Share } from 'react-native'
+import { deleteMyAccount, exportMyData } from '../../api'
 import { useLanguage } from '../../i18n'
 import { useAuth } from '../../features/auth/AuthProvider'
 import { saveProfileFields } from '../../features/profile/useProfileSync'
@@ -8,12 +9,11 @@ import { SettingsScreen } from '../../screens'
 
 export default function SettingsRoute() {
   const router = useRouter()
-  const { language } = useLanguage()
+  const { t } = useLanguage()
   const { signOut } = useAuth()
   const { preferences, update, reset } = usePreferences()
 
-  // TODO(F-05, W3): export and delete must call the real endpoints. Until then export shares local settings
-  // and "delete" only clears the local settings and signs out. It does NOT delete the account.
+  // F-05: export and delete call the real endpoints (GET /me/export, DELETE /me). The screen asks for confirmation first.
   return (
     <SettingsScreen
       onOpenProfile={() => router.push('/profile')}
@@ -22,10 +22,23 @@ export default function SettingsRoute() {
         update(next)
         if (next.jewelryOpinion !== preferences.jewelryOpinion) saveProfileFields({ jewelryOpinion: next.jewelryOpinion }).catch(() => {})
       }}
-      onExport={() => Share.share({ message: JSON.stringify({ language, preferences }, null, 2) }).then(() => undefined)}
-      onDelete={() => {
+      onExport={async () => {
+        try {
+          await Share.share({ message: await exportMyData() })
+        } catch {
+          Alert.alert(t('errorTitle'), t('errorBody'))
+        }
+      }}
+      onDelete={async () => {
+        try {
+          await deleteMyAccount()
+        } catch {
+          // The server keeps the account when anything fails, so nothing is half-deleted: the user can try again.
+          Alert.alert(t('errorTitle'), t('errorBody'))
+          return
+        }
         reset()
-        signOut()
+        await signOut()
       }}
     />
   )
