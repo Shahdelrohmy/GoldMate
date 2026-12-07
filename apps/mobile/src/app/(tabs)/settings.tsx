@@ -1,9 +1,8 @@
 import { useRouter } from 'expo-router'
 import { Alert, Share } from 'react-native'
-import { deleteMyAccount, exportMyData } from '../../api'
+import { deleteMyAccount, exportMyData, setActivityConsent } from '../../api'
 import { useLanguage } from '../../i18n'
 import { useAuth } from '../../features/auth/AuthProvider'
-import { saveProfileFields } from '../../features/profile/useProfileSync'
 import { usePreferences } from '../../features/settings/usePreferences'
 import { SettingsScreen } from '../../screens'
 
@@ -20,7 +19,14 @@ export default function SettingsRoute() {
       preferences={preferences}
       onChange={(next) => {
         update(next)
-        if (next.jewelryOpinion !== preferences.jewelryOpinion) saveProfileFields({ jewelryOpinion: next.jewelryOpinion }).catch(() => {})
+        // Jewelry opinion and the two alerts are saved to the profile by useProfileSync. The analytics toggle is a consent:
+        // each change is appended to the consents log, and if that fails the toggle goes back so the screen never lies.
+        if (next.analyticsConsent !== preferences.analyticsConsent) {
+          setActivityConsent(next.analyticsConsent).catch(() => {
+            update({ ...next, analyticsConsent: preferences.analyticsConsent })
+            Alert.alert(t('errorTitle'), t('errorBody'))
+          })
+        }
       }}
       onExport={async () => {
         try {

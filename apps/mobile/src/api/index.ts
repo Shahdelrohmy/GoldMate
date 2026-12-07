@@ -170,6 +170,20 @@ export async function deleteMyAccount(): Promise<void> {
   await apiFetch<void>('/me', { method: 'DELETE' })
 }
 
+// ---------- Consents (F-05) ----------
+/** Whether activity tracking is allowed now (newest row wins). Mock mode keeps nothing on a server: false. */
+export async function getActivityConsent(): Promise<boolean> {
+  if (USE_MOCK) return false
+  const dto = await apiFetch<{ consents: { consent_type: string; granted: boolean }[] }>('/me/consents')
+  return dto.consents.find((c) => c.consent_type === 'activity_tracking')?.granted ?? false
+}
+
+/** Appends one consent row. The server sets the policy version itself. */
+export async function setActivityConsent(granted: boolean): Promise<void> {
+  if (USE_MOCK) return
+  await apiFetch('/me/consents', { method: 'POST', body: { consent_type: 'activity_tracking', granted } })
+}
+
 // ---------- Zakat (F-14) ----------
 // In mock mode the zakat screen can show both states (the Settings/dev switch is not needed any more).
 export async function getZakatStatus(language: Language, mockAboveNisab = true): Promise<ZakatStatus> {
