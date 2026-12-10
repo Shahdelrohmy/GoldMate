@@ -1,24 +1,49 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Badge, Button, Card, Icon, ProgressBar, Screen, ScreenHeader, Text, UtilityActions } from '../components'
+import { Badge, Button, Card, Icon, Input, ProgressBar, Screen, ScreenHeader, Text, UtilityActions } from '../components'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { ZakatStatus } from '../types'
 import { formatNumber } from '../utils/format'
+import { localizeDigits, toDisplayDate, toNumber } from '../utils/validate-piece'
 
 type ZakatScreenProps = {
   status: ZakatStatus
-  /** Called when the user taps "I paid zakat". Saving is connected by B. */
-  onPaid?: () => void
+  /** Called when the user taps "I paid zakat" with the amount in EGP. Must throw when saving fails. */
+  onPaid?: (amountEgp: number) => Promise<void>
 }
 
 export function ZakatScreen({ status, onPaid }: ZakatScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius } = useTheme()
   const [paid, setPaid] = useState(false)
+  const [saving, setSaving] = useState(false)
+  // Starts with the amount the API calculated (when the hawl is complete). The user can type what they really paid.
+  const [amountText, setAmountText] = useState(status.dueAmount !== undefined ? String(status.dueAmount) : '')
+  const [amountError, setAmountError] = useState<string>()
+  const [saveError, setSaveError] = useState<string>()
   const above = status.aboveNisab
   const dash = '—'
   const grams = (value: number) => t('weightValue', { value: formatNumber(value, language, 1) })
+
+  async function handlePaid() {
+    const amount = toNumber(amountText)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setAmountError(t('zakatAmountInvalid'))
+      return
+    }
+    setAmountError(undefined)
+    setSaveError(undefined)
+    setSaving(true)
+    try {
+      await onPaid?.(amount)
+      setPaid(true)
+    } catch {
+      setSaveError(t('zakatPayError'))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <Screen>
@@ -88,15 +113,42 @@ export function ZakatScreen({ status, onPaid }: ZakatScreenProps) {
           </View>
         </View>
 
+        {status.lastPaidOn ? (
+          <View style={{ gap: spacing[1] }}>
+            <Text variant="caption" tone="muted">
+              {t('lastPaid')}
+            </Text>
+            <Text variant="label">{localizeDigits(toDisplayDate(status.lastPaidOn), language)}</Text>
+          </View>
+        ) : null}
+
+        {above && !paid ? (
+          <Input
+            label={t('zakatAmountPaid')}
+            value={amountText}
+            onChangeText={(text) => {
+              setAmountText(text)
+              setAmountError(undefined)
+            }}
+            keyboardType="decimal-pad"
+            suffix={t('egpUnit')}
+            forceLTR
+            error={amountError}
+          />
+        ) : null}
+        {saveError ? (
+          <Text variant="caption" tone="loss">
+            {saveError}
+          </Text>
+        ) : null}
+
         <Button
           title={paid ? t('paidDone') : t('paidZakat')}
           fullWidth
           disabled={!above || paid}
+          loading={saving}
           icon={paid ? <Icon name="check" color={colors.onGold} /> : undefined}
-          onPress={() => {
-            setPaid(true)
-            onPaid?.()
-          }}
+          onPress={handlePaid}
         />
       </Card>
 

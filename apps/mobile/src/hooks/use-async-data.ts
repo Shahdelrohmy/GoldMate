@@ -7,6 +7,8 @@ import type { ViewStatus } from '../types'
 export function useAsyncData<T>(load: () => Promise<T>, deps: unknown[], isEmpty?: (data: T) => boolean) {
   const [data, setData] = useState<T>()
   const [status, setStatus] = useState<ViewStatus>('loading')
+  // The last error, so a screen can tell the user WHY loading failed (see api/error-reason.ts).
+  const [error, setError] = useState<unknown>()
   const [refreshing, setRefreshing] = useState(false)
   const hasData = useRef(false)
 
@@ -17,9 +19,11 @@ export function useAsyncData<T>(load: () => Promise<T>, deps: unknown[], isEmpty
       const result = await load()
       hasData.current = true
       setData(result)
+      setError(undefined)
       setStatus(isEmpty?.(result) ? 'empty' : 'ready')
-    } catch {
+    } catch (caught) {
       hasData.current = false
+      setError(caught)
       setStatus('error')
     } finally {
       setRefreshing(false)
@@ -31,5 +35,5 @@ export function useAsyncData<T>(load: () => Promise<T>, deps: unknown[], isEmpty
     run(false)
   }, [run])
 
-  return { data, status, refreshing, retry: () => run(false), refresh: () => run(true) }
+  return { data, status, error, refreshing, retry: () => run(false), refresh: () => run(true) }
 }

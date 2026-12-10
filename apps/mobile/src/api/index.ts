@@ -29,6 +29,7 @@ import type {
   PriceHistory,
   PriceSnapshot,
   VaultSummaryDto,
+  ZakatPaymentInput,
   ZakatStatusDto,
 } from './contract'
 import { toPricesData, toVaultPiece, toVaultSummary, toZakatStatus } from './mappers'
@@ -204,12 +205,38 @@ export async function setActivityConsent(granted: boolean): Promise<void> {
 
 // ---------- Zakat (F-14) ----------
 // In mock mode the zakat screen can show both states (the Settings/dev switch is not needed any more).
+let mockLastPaidOn: string | null = null
+
 export async function getZakatStatus(language: Language, mockAboveNisab = true): Promise<ZakatStatus> {
   if (USE_MOCK) {
     await delay()
-    return toZakatStatus((mockAboveNisab ? mockZakatAbove : mockZakatBelow) as ZakatStatusDto, language)
+    const dto = (mockAboveNisab ? mockZakatAbove : mockZakatBelow) as ZakatStatusDto
+    return toZakatStatus({ ...dto, last_paid_on: mockLastPaidOn }, language)
   }
   return toZakatStatus(await apiFetch<ZakatStatusDto>('/zakat/status'), language)
+}
+
+/** Today's date in Egypt as "YYYY-MM-DD". The API rejects a date in the future, so a phone in another time zone must not run ahead. */
+function todayInEgypt(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+  } catch {
+    return new Date().toISOString().slice(0, 10)
+  }
+}
+
+/**
+ * "I paid zakat": saves the payment date (today) and the amount in EGP. POST /zakat/payments (W3, B2).
+ * ⚠️ The body follows the plan ("date and amount"). Check it against contracts/openapi.yaml 1.7.0 when the TL merges it.
+ */
+export async function recordZakatPayment(amountEgp: number): Promise<void> {
+  const body: ZakatPaymentInput = { paid_on: todayInEgypt(), amount_piasters: toPiasters(amountEgp) }
+  if (USE_MOCK) {
+    await delay()
+    mockLastPaidOn = body.paid_on
+    return
+  }
+  await apiFetch('/zakat/payments', { method: 'POST', body })
 }
 
 // ---------- Calculators (F-15) and Price Check (F-16) ----------

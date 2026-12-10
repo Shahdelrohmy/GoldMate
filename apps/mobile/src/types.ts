@@ -65,6 +65,8 @@ export type ZakatStatus = {
   startLabel?: string
   daysRemaining?: number
   dueAmount?: number
+  /** "YYYY-MM-DD" of the newest recorded payment. */
+  lastPaidOn?: string
 }
 
 export type MakingChargeInput = { weightG: number; karat: Karat; totalPrice: number }
