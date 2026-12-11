@@ -18,6 +18,8 @@ const schema = z
     // Price sources (F-07). Optional: the defaults are in services/priceFetcher.ts.
     GOLD_PRICE_API_URL: optionalUrl,
     FX_API_URL: optionalUrl,
+    // Comma-separated browser origins of the Admin web (CORS). Default: the Vite dev server.
+    ADMIN_WEB_ORIGINS: z.string().default('http://localhost:5173'),
   })
   .refine((v) => v.SUPABASE_SECRET_KEY !== undefined || v.SUPABASE_SERVICE_ROLE_KEY !== undefined, {
     message: 'Set SUPABASE_SECRET_KEY (or the legacy SUPABASE_SERVICE_ROLE_KEY)',
@@ -35,6 +37,8 @@ export type Env = {
   goldPriceApiUrl: string | undefined
   /** undefined = use the default USD/EGP URL. */
   fxApiUrl: string | undefined
+  /** Browser origins that may call the API. */
+  adminWebOrigins: string[]
 }
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
@@ -53,5 +57,6 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     priceJobEnabled: v.PRICE_JOB_ENABLED === 'true',
     goldPriceApiUrl: v.GOLD_PRICE_API_URL,
     fxApiUrl: v.FX_API_URL,
+    adminWebOrigins: v.ADMIN_WEB_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),
   }
 }

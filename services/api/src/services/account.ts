@@ -16,5 +16,6 @@ export async function exportMyData(account: AccountRepo, consents: ConsentsRepo,
  */
 export async function deleteMyAccount(account: AccountRepo, userId: string): Promise<void> {
   await account.removeInvoices(userId)
+  await account.removeLicenses(userId)
   await account.deleteUser(userId)
 }

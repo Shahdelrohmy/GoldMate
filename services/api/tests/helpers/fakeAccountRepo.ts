@@ -13,6 +13,9 @@ export function fakeAccountRepo(options: { failInvoices?: boolean; data?: Record
       if (options.failInvoices) throw new Error('storage down')
       calls.push(`removeInvoices:${userId}`)
     },
+    async removeLicenses(userId) {
+      calls.push(`removeLicenses:${userId}`)
+    },
     async deleteUser(userId) {
       calls.push(`deleteUser:${userId}`)
     },

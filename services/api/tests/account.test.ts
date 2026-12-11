@@ -65,7 +65,7 @@ describe('DELETE /me', () => {
     const res = await request(app).delete('/me').set('Authorization', 'Bearer a')
 
     expect(res.status).toBe(204)
-    expect(account.calls).toEqual([`removeInvoices:${USER_A}`, `deleteUser:${USER_A}`])
+    expect(account.calls).toEqual([`removeInvoices:${USER_A}`, `removeLicenses:${USER_A}`, `deleteUser:${USER_A}`])
   })
 
   it('keeps the user when the images cannot be deleted', async () => {
