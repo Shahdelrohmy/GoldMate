@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.6.0
+  version: 1.7.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -25,7 +25,11 @@ info:
     Changes in 1.3.0: purchased_on cannot be after today (Africa/Cairo); deleting a Gold Record also deletes its invoice image.
     Changes in 1.4.0: ZakatStatus gets hawl_end_gregorian, hawl_end_hijri, is_due and is_estimate (new fields only, nothing renamed). Hijri dates use the Umm al-Qura calendar. zakat_due_piasters is filled only when is_due is true.
     Changes in 1.5.0 (F-05): GET and POST /me/consents, GET /me/export, DELETE /me (new endpoints only, nothing renamed).
-    Open item: the "I paid zakat" endpoint (writes zakat_payments) and the zakat reminder job are not in the contract yet.
+    Changes in 1.7.0 (Weeks 3-4: zakat payments, shops, admin, digital invoice QR). New endpoints and new optional fields only.
+    New error codes: conflict (409, the resource is not in a state that allows this), premium_not_set (409),
+    token_used (409), token_expired (410).
+    "Approved shop" below means role `shop` AND shop status `approved`; anyone else gets 403.
+    The shop's own margin is called the SHOP PREMIUM and is different from the local market premium above.
 servers:
   - url: http://localhost:3000
 security:
@@ -65,8 +69,8 @@ paths:
     delete:
       summary: Delete my account and all my data (F-05)
       description: |
-        Order: (1) delete the invoice images in invoices/<user id>/, (2) delete the user in Supabase Auth
-        (the cascade removes profile, gold_records, zakat_state, zakat_payments, consents).
+        Order: (1) delete the images in invoices/<user id>/ and licenses/<user id>/, (2) delete the user in Supabase Auth
+        (the cascade removes profile, gold_records, zakat_state, zakat_payments, consents, shop and its data).
         If step 1 fails, nothing else is deleted and the answer is 500 internal_error, so the user can try again.
         This cannot be undone. The app must ask for confirmation before calling it.
       responses:
@@ -143,6 +147,7 @@ paths:
                   zakat_payments:
                     type: array
                     items: { type: object, additionalProperties: true }
+                  shop: { type: object, nullable: true, additionalProperties: true, description: "My shop, if I registered one (1.7.0)" }
                   consents:
                     type: array
                     description: Full history (every row), oldest first
@@ -480,6 +485,435 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /zakat/payments:
+    post:
+      summary: "\"I paid zakat\" (records the payment, does not change the hawl)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paid_on, amount_piasters]
+              properties:
+                paid_on: { type: string, format: date, description: "Not after today (Africa/Cairo)" }
+                amount_piasters: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "201":
+          description: The zakat status, with last_paid_on
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ZakatStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops:
+    post:
+      summary: "Register my shop (status pending; the role stays individual)"
+      description: |
+        The app first uploads the license image to the private bucket `licenses` at <user id>/<file name>, then sends that path.
+        The API must reject a license_path outside the user's own folder (400). 409 conflict when the user already has a shop.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShopInput" }
+      responses:
+        "201":
+          description: My shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shop" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me:
+    get:
+      summary: "My shop and its review status"
+      responses:
+        "200":
+          description: My shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shop" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      summary: "Edit my shop (only while pending or rejected)"
+      description: |
+        Editing a rejected shop sends it back to review: status becomes pending and rejection_reason null.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShopUpdate" }
+      responses:
+        "200":
+          description: My shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shop" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/premium:
+    put:
+      summary: "Set the shop premium (approved shop)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShopPremium" }
+      responses:
+        "200":
+          description: My shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Shop" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/price-board:
+    get:
+      summary: "Live prices with my premium (approved shop)"
+      description: |
+        404 price_unavailable when there is no price; 409 premium_not_set before the premium is set.
+      responses:
+        "200":
+          description: Price board
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceBoard" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/products:
+    get:
+      summary: "My catalog (approved shop)"
+      responses:
+        "200":
+          description: Products
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ShopProduct" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: "Add a product (approved shop)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShopProductInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopProduct" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      summary: "Edit a product (send only the fields that change)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, minProperties: 1, additionalProperties: true, description: "Any fields of ShopProductInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopProduct" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: "Delete a product"
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/invoices:
+    post:
+      summary: "Issue a digital invoice with a one-time QR token (F-20, approved shop)"
+      description: |
+        Not a tax invoice. The token is short-lived.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [piece_type, karat, weight_g, price_piasters]
+              properties:
+                piece_type: { type: string, enum: [coin, bar, jewelry] }
+                karat: { type: integer, enum: [24, 21, 18] }
+                weight_g: { type: number, minimum: 0.001 }
+                price_piasters: { type: integer, format: int64, minimum: 0, description: "Total, including the making charge" }
+                making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true }
+      responses:
+        "201":
+          description: The token to put in the QR code. It is shown only here.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopInvoice" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /vault/redeem-qr:
+    post:
+      summary: "Add a piece from a shop QR (F-10), once only"
+      description: |
+        404 not_found unknown token, 409 token_used, 410 token_expired. purchased_on is today (Africa/Cairo).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        "201":
+          description: The new Gold Record, source shop_verified
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GoldRecord" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/shops:
+    get:
+      summary: "Admin only. Shops, oldest first"
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending, approved, rejected, suspended] }
+      responses:
+        "200":
+          description: Shops
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdminShop" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/shops/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: "Admin only. One shop, with a temporary link to its license"
+      responses:
+        "200":
+          description: Shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminShopDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/shops/{id}/approve:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: "Admin only. Approve a pending shop (the owner becomes role shop)"
+      responses:
+        "200":
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminShop" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/shops/{id}/reject:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: "Admin only. Reject a pending shop"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "200":
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminShop" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/settings/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string, enum: [default_spread_piasters_per_gram, local_market_premium_pct, zakat_nisab_g, zakat_rate] }
+    get:
+      summary: "Admin only. Read one setting"
+      responses:
+        "200":
+          description: Setting (value null when not set yet)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Setting" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      summary: "Admin only. Change one setting"
+      description: |
+        default_spread_piasters_per_gram: whole number, 0 or more. local_market_premium_pct: 0 to 50.
+        zakat_nisab_g: more than 0. zakat_rate: a FRACTION, more than 0 and at most 1 (0.025 = 2.5%).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [value]
+              properties:
+                value: { type: number }
+      responses:
+        "200":
+          description: Setting
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Setting" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/price-ranges:
+    get:
+      summary: "Admin only. Making charge ranges"
+      responses:
+        "200":
+          description: Ranges
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PriceRange" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: "Admin only. Add a range"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PriceRangeInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceRange" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/price-ranges/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      summary: "Admin only. Edit a range (send only the fields that change)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, minProperties: 1, additionalProperties: true, description: "Any fields of PriceRangeInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceRange" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: "Admin only. Delete a range"
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -511,6 +945,17 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     NotFound:
       description: Not found (code not_found, price_unavailable or no_range)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+    Conflict:
+      description: Not allowed in the current state (code conflict, premium_not_set or token_used)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Gone:
+      description: Expired (code token_expired)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -633,6 +1078,7 @@ components:
         is_due: { type: boolean, description: "Above the nisab and the hawl is complete" }
         zakat_due_piasters: { type: integer, format: int64, nullable: true, description: "Rate x current value of the pure gold (before the Spread). Only when is_due is true." }
         disclaimer: { type: string, description: "This is a calculation aid, not a fatwa" }
+        last_paid_on: { type: string, format: date, nullable: true, description: "Date of the newest recorded payment (1.7.0)" }
         is_estimate: { type: boolean, example: true }
 
     ConsentState:
@@ -643,3 +1089,121 @@ components:
         granted: { type: boolean }
         policy_version: { type: string, nullable: true }
         created_at: { type: string, format: date-time, nullable: true }
+
+    ShopInput:
+      type: object
+      required: [name, address, phone, license_path]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        address: { type: string, minLength: 1, maxLength: 300 }
+        phone: { type: string, minLength: 1, maxLength: 20 }
+        latitude: { type: number, nullable: true, minimum: -90, maximum: 90, description: "Send both latitude and longitude, or neither" }
+        longitude: { type: number, nullable: true, minimum: -180, maximum: 180 }
+        license_path: { type: string, description: "<user id>/<file name> in the licenses bucket" }
+
+    ShopUpdate:
+      type: object
+      minProperties: 1
+      description: Any fields of ShopInput.
+      additionalProperties: true
+
+    ShopPremium:
+      type: object
+      required: [type, value]
+      properties:
+        type: { type: string, enum: [per_piece, per_gram, percent] }
+        value: { type: number, minimum: 0, description: "per_piece and per_gram: whole piasters. percent: a percentage (2.5 = 2.5%)" }
+
+    Shop:
+      allOf:
+        - $ref: "#/components/schemas/ShopInput"
+        - type: object
+          required: [id, status, rejection_reason, premium, created_at]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string, enum: [pending, approved, rejected, suspended] }
+            rejection_reason: { type: string, nullable: true }
+            premium: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/ShopPremium" }] }
+            created_at: { type: string, format: date-time }
+
+    AdminShop:
+      allOf:
+        - $ref: "#/components/schemas/Shop"
+        - type: object
+          required: [owner_id]
+          properties:
+            owner_id: { type: string, format: uuid }
+
+    AdminShopDetail:
+      allOf:
+        - $ref: "#/components/schemas/AdminShop"
+        - type: object
+          required: [license_url]
+          properties:
+            license_url: { type: string, nullable: true, description: "Signed link, valid for 5 minutes. null when the file is missing." }
+
+    PriceBoard:
+      type: object
+      required: [fetched_at, premium, gram_price_piasters, shop_gram_price_piasters, is_estimate]
+      description: For a per_piece premium the shop gram prices equal the market ones; the premium is added once per piece.
+      properties:
+        fetched_at: { type: string, format: date-time }
+        premium: { $ref: "#/components/schemas/ShopPremium" }
+        gram_price_piasters: { type: object, additionalProperties: { type: integer }, description: "Market price by karat 24/21/18" }
+        shop_gram_price_piasters: { type: object, additionalProperties: { type: integer }, description: "With the shop premium, by karat" }
+        is_estimate: { type: boolean, example: true }
+
+    ShopProductInput:
+      type: object
+      required: [name, piece_type, karat, weight_g]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        piece_type: { type: string, enum: [coin, bar, jewelry] }
+        karat: { type: integer, enum: [24, 21, 18] }
+        weight_g: { type: number, minimum: 0.001 }
+
+    ShopProduct:
+      allOf:
+        - $ref: "#/components/schemas/ShopProductInput"
+        - type: object
+          required: [id, price_piasters, is_estimate]
+          properties:
+            id: { type: string, format: uuid }
+            price_piasters: { type: integer, format: int64, nullable: true, description: "Live gold value + shop premium, computed on read. null without a price or a premium." }
+            is_estimate: { type: boolean, example: true }
+
+    ShopInvoice:
+      type: object
+      required: [id, token, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    Setting:
+      type: object
+      required: [key, value, updated_at]
+      properties:
+        key: { type: string }
+        value: { type: number, nullable: true }
+        updated_at: { type: string, format: date-time, nullable: true }
+
+    PriceRangeInput:
+      type: object
+      required: [piece_type, min_weight_g, max_weight_g, min_pct, max_pct]
+      properties:
+        piece_type: { type: string, enum: [coin, bar] }
+        min_weight_g: { type: number, minimum: 0 }
+        max_weight_g: { type: number, minimum: 0, description: "At least min_weight_g" }
+        min_pct: { type: number, minimum: 0 }
+        max_pct: { type: number, minimum: 0, description: "At least min_pct" }
+        source_note: { type: string, nullable: true, description: "Where the numbers came from" }
+
+    PriceRange:
+      allOf:
+        - $ref: "#/components/schemas/PriceRangeInput"
+        - type: object
+          required: [id, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            updated_at: { type: string, format: date-time }
