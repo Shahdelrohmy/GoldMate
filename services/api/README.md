@@ -12,6 +12,13 @@ npm run check:rls        # F-01 on the real DEV project: sign-up + user A cannot
 npm run seed             # fake demo users, prices and 10 gold records (DEV project only, see below)
 ```
 
+## Admin and shops (contract 1.7.0)
+
+Apply the two `20261211*` migrations in `../../supabase/migrations/` before running this version.
+Admin endpoints (`/admin/shops`, `/admin/settings/{key}`, `/admin/price-ranges`) need a user whose `profiles.role` is `admin`.
+The Admin web's browser address must be in `ADMIN_WEB_ORIGINS` (default `http://localhost:5173`).
+The shop, zakat payment and QR endpoints are in the contract but not implemented yet.
+
 ## Layout
 
 ```
