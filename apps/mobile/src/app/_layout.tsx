@@ -5,6 +5,7 @@ import { Platform } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { AuthProvider, useAuth } from '../features/auth/AuthProvider'
 import { OnboardingProvider, useOnboarding } from '../features/onboarding/OnboardingProvider'
+import { ShopProvider, useShop } from '../features/shop/ShopProvider'
 import { i18nReady } from '../i18n'
 import { ThemeProvider, useTheme } from '../theme'
 
@@ -12,6 +13,7 @@ import { ThemeProvider, useTheme } from '../theme'
 function Routes() {
   const { ready: authReady, signedIn } = useAuth()
   const { ready: onboardingReady, done } = useOnboarding()
+  const { approved } = useShop()
   const [i18nLoaded, setI18nLoaded] = useState(false)
   const { colors, mode } = useTheme()
 
@@ -43,8 +45,14 @@ function Routes() {
       <Stack.Protected guard={done && !signedIn}>
         <Stack.Screen name="auth" />
       </Stack.Protected>
-      <Stack.Protected guard={done && signedIn}>
+      <Stack.Protected guard={done && signedIn && approved}>
+        <Stack.Screen name="(shop)" />
+        <Stack.Screen name="account-settings" />
+      </Stack.Protected>
+      <Stack.Protected guard={done && signedIn && !approved}>
         <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={done && signedIn}>
         <Stack.Screen name="add-piece" />
         <Stack.Screen name="piece/[id]" />
         <Stack.Screen name="making-charges" />
@@ -52,6 +60,9 @@ function Routes() {
         <Stack.Screen name="break-even" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="price-check" />
+        <Stack.Screen name="shop" />
+        <Stack.Screen name="consents" />
+        <Stack.Screen name="privacy" />
       </Stack.Protected>
     </Stack>
     </NavigationThemeProvider>
@@ -64,7 +75,9 @@ export default function RootLayout() {
       <ThemeProvider>
         <OnboardingProvider>
           <AuthProvider>
-            <Routes />
+            <ShopProvider>
+              <Routes />
+            </ShopProvider>
           </AuthProvider>
         </OnboardingProvider>
       </ThemeProvider>

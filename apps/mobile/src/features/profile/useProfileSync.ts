@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { getActivityConsent } from '../../api'
 import { supabase } from '../../lib/supabase'
 import { useLanguage } from '../../i18n'
 import type { Preferences } from '../../types'
@@ -45,8 +44,6 @@ export async function loadProfilePreferences(): Promise<Partial<Preferences>> {
   if (data?.jewelry_zakat_opinion === 'include' || data?.jewelry_zakat_opinion === 'exclude') found.jewelryOpinion = data.jewelry_zakat_opinion
   if (typeof data?.notify_price_alerts === 'boolean') found.priceAlerts = data.notify_price_alerts
   if (typeof data?.notify_zakat_reminders === 'boolean') found.zakatReminders = data.notify_zakat_reminders
-  // The analytics toggle is the `activity_tracking` consent, kept in the consents log by the API.
-  found.analyticsConsent = await getActivityConsent().catch(() => false)
   return found
 }
 

@@ -31,6 +31,7 @@ import type {
   VaultSummaryDto,
   ZakatStatusDto,
 } from './contract'
+import { uploadImage } from './upload'
 import { toPricesData, toVaultPiece, toVaultSummary, toZakatStatus } from './mappers'
 import mockCalcSettings from './mock/calculators-settings.json'
 import mockLatest from './mock/prices-latest.json'
@@ -114,33 +115,9 @@ const INVOICE_TYPES: Record<string, { ext: string; mime: string }> = {
   webp: { ext: 'webp', mime: 'image/webp' },
 }
 
-/**
- * Uploads one invoice photo to the private `invoices` bucket as <user id>/<random name>. Returns that path.
- * `dataUrl` is "data:<mime>;base64,<bytes>" (the picker gives the photo as base64: reading a file:// uri through
- * fetch() returned a broken 14-byte file, and storage-js cannot read React Native's FormData).
- * The user's own token is used, so the storage policy only allows their own folder. Never logs the image or its path.
- */
-async function uploadInvoice(dataUrl: string): Promise<string> {
-  if (!supabase) throw new Error('Sign in is needed to upload an invoice')
-  const { data } = await supabase.auth.getUser()
-  if (!data.user) throw new Error('Sign in is needed to upload an invoice')
-  const match = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl)
-  if (!match) throw new Error('The invoice photo must be a JPG, PNG or WebP image')
-  const [, mime, base64] = match
-  const binary = atob(base64)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  if (bytes.length < 100) throw new Error('The invoice photo could not be read')
-  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
-  const path = `${data.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`
-  const { error } = await supabase.storage.from('invoices').upload(path, bytes.buffer, { contentType: mime })
-  if (error) throw error
-  return path
-}
-
 export async function addVaultRecord(piece: NewPieceInput): Promise<void> {
   // Real mode: upload first. If the upload fails nothing is saved and the screen shows the error, so the user can retry.
-  const invoicePath = !USE_MOCK && piece.invoiceUri ? await uploadInvoice(piece.invoiceUri) : null
+  const invoicePath = !USE_MOCK && piece.invoiceUri ? await uploadImage('invoices', piece.invoiceUri) : null
   const body: GoldRecordInput = {
     piece_type: piece.type,
     karat: piece.karat,
@@ -188,19 +165,8 @@ export async function getInvoiceUrl(path: string): Promise<string | null> {
   return error ? null : data.signedUrl
 }
 
-// ---------- Consents (F-05) ----------
-/** Whether activity tracking is allowed now (newest row wins). Mock mode keeps nothing on a server: false. */
-export async function getActivityConsent(): Promise<boolean> {
-  if (USE_MOCK) return false
-  const dto = await apiFetch<{ consents: { consent_type: string; granted: boolean }[] }>('/me/consents')
-  return dto.consents.find((c) => c.consent_type === 'activity_tracking')?.granted ?? false
-}
-
-/** Appends one consent row. The server sets the policy version itself. */
-export async function setActivityConsent(granted: boolean): Promise<void> {
-  if (USE_MOCK) return
-  await apiFetch('/me/consents', { method: 'POST', body: { consent_type: 'activity_tracking', granted } })
-}
+export * from './consents'
+export * from './shops'
 
 // ---------- Zakat (F-14) ----------
 // In mock mode the zakat screen can show both states (the Settings/dev switch is not needed any more).

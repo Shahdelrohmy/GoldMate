@@ -12,9 +12,10 @@ type SettingsScreenProps = {
   onExport: () => void | Promise<void>
   onDelete: () => void | Promise<void>
   onOpenProfile: () => void
+  onOpenConsents: () => void
 }
 
-export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOpenProfile }: SettingsScreenProps) {
+export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOpenProfile, onOpenConsents }: SettingsScreenProps) {
   const { t, language, setLanguage } = useLanguage()
   const { preference, setPreference } = useThemeContext()
   const { spacing } = useTheme()
@@ -73,14 +74,9 @@ export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOp
           <Text variant="heading">{t('notifications')}</Text>
           <ToggleRow label={t('alertPrices')} value={preferences.priceAlerts} onChange={(priceAlerts) => onChange({ ...preferences, priceAlerts })} />
           <ToggleRow label={t('alertZakat')} value={preferences.zakatReminders} onChange={(zakatReminders) => onChange({ ...preferences, zakatReminders })} />
-          <ToggleRow label={t('consentAnalytics')} value={preferences.analyticsConsent} onChange={(analyticsConsent) => onChange({ ...preferences, analyticsConsent })} />
-          <Text variant="heading" style={{ marginTop: spacing[2] }}>
-            {t('privacyTitle')}
-          </Text>
-          <Text variant="caption" tone="muted">
-            {t('privacyNote')}
-          </Text>
         </Card>
+
+        <Button title={t('privacyTitle')} variant="outline" fullWidth onPress={onOpenConsents} />
 
         <Button
           title={t('exportData')}

@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router'
 import { Icon, type IconName } from '../../components'
+import { usePrivacyPrompt } from '../../features/consents/usePrivacyPrompt'
+import { useShopPrompt } from '../../features/shop/useShopPrompt'
 import { useProfileSync } from '../../features/profile/useProfileSync'
 import { useLanguage } from '../../i18n'
 import { useTheme } from '../../theme'
@@ -16,6 +18,8 @@ export default function TabsLayout() {
   const { t } = useLanguage()
   const { colors, layout } = useTheme()
   useProfileSync() // copies language and jewelry opinion to the profile after sign-in
+  useShopPrompt()
+  usePrivacyPrompt()
   return (
     <Tabs
       screenOptions={{

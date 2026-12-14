@@ -87,8 +87,11 @@ export type Preferences = {
   jewelryOpinion: 'include' | 'exclude'
   priceAlerts: boolean
   zakatReminders: boolean
-  analyticsConsent: boolean
 }
+
+export type ShopStatus = 'pending' | 'approved' | 'rejected' | 'suspended'
+export type Shop = { status: ShopStatus; name: string; address: string; phone: string; rejectionReason: string | null }
+export type ShopFormInput = { name: string; address: string; phone: string; licenseDataUrl?: string }
 
 export type BuySellCalcInput = { weightG: number; karat: Karat; makingCharge?: number }
 export type BuySellResult = {

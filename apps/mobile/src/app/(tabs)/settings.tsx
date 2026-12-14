@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router'
 import { Alert, Share } from 'react-native'
-import { deleteMyAccount, exportMyData, setActivityConsent } from '../../api'
+import { deleteMyAccount, exportMyData } from '../../api'
 import { useLanguage } from '../../i18n'
 import { useAuth } from '../../features/auth/AuthProvider'
 import { usePreferences } from '../../features/settings/usePreferences'
@@ -12,22 +12,14 @@ export default function SettingsRoute() {
   const { signOut } = useAuth()
   const { preferences, update, reset } = usePreferences()
 
+  // Jewelry opinion and the two alerts are saved to the profile by useProfileSync.
   // F-05: export and delete call the real endpoints (GET /me/export, DELETE /me). The screen asks for confirmation first.
   return (
     <SettingsScreen
       onOpenProfile={() => router.push('/profile')}
       preferences={preferences}
-      onChange={(next) => {
-        update(next)
-        // Jewelry opinion and the two alerts are saved to the profile by useProfileSync. The analytics toggle is a consent:
-        // each change is appended to the consents log, and if that fails the toggle goes back so the screen never lies.
-        if (next.analyticsConsent !== preferences.analyticsConsent) {
-          setActivityConsent(next.analyticsConsent).catch(() => {
-            update({ ...next, analyticsConsent: preferences.analyticsConsent })
-            Alert.alert(t('errorTitle'), t('errorBody'))
-          })
-        }
-      }}
+      onChange={update}
+      onOpenConsents={() => router.push('/consents')}
       onExport={async () => {
         try {
           await Share.share({ message: await exportMyData() })

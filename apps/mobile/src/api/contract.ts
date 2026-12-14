@@ -106,3 +106,25 @@ export type BreakEvenDto = {
   difference_piasters: number
   is_estimate: boolean
 }
+
+export type ConsentType = 'privacy' | 'activity_tracking'
+export type ConsentStateDto = {
+  consent_type: ConsentType
+  granted: boolean
+  policy_version: string | null
+  created_at: string | null
+}
+
+export type ShopDto = {
+  id: string
+  name: string
+  address: string
+  phone: string
+  latitude?: number | null
+  longitude?: number | null
+  license_path: string
+  status: 'pending' | 'approved' | 'rejected' | 'suspended'
+  rejection_reason: string | null
+  premium: { type: 'per_piece' | 'per_gram' | 'percent'; value: number } | null
+  created_at: string
+}

@@ -10,9 +10,11 @@ type ProfileScreenProps = {
   accountType: 'individual' | 'shop'
   devMode: boolean
   onSignOut: () => void | Promise<void>
+  shopRegistered: boolean
+  onOpenShop: () => void
 }
 
-export function ProfileScreen({ onBack, name, email, accountType, devMode, onSignOut }: ProfileScreenProps) {
+export function ProfileScreen({ onBack, name, email, accountType, devMode, onSignOut, shopRegistered, onOpenShop }: ProfileScreenProps) {
   const { t, language } = useLanguage()
   const { spacing } = useTheme()
   const line = (label: string, value: string) => (
@@ -36,13 +38,9 @@ export function ProfileScreen({ onBack, name, email, accountType, devMode, onSig
           {line(t('profileName'), name?.trim() || t('notProvided'))}
           {line(t('email'), email ?? t('notProvided'))}
           {line(t('accountTypeLabel'), accountType === 'shop' ? t('accountShop') : t('accountIndividual'))}
-          {accountType === 'shop' ? (
-            <Text variant="caption" tone="warning">
-              {t('accountShopPending')}
-            </Text>
-          ) : null}
           {line(t('languageLabel'), language === 'ar' ? t('langNameAr') : t('langNameEn'))}
         </Card>
+        <Button title={shopRegistered ? t('shopTitle') : t('shopRegister')} variant="outline" fullWidth onPress={onOpenShop} />
         <Button title={t('signOut')} variant="outline" fullWidth onPress={() => onSignOut()} />
       </View>
     </Screen>

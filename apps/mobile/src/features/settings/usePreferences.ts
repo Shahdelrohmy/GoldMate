@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Preferences } from '../../types'
 
 const KEY = '@goldmate_preferences'
-export const defaultPreferences: Preferences = { jewelryOpinion: 'include', priceAlerts: true, zakatReminders: true, analyticsConsent: false }
+export const defaultPreferences: Preferences = { jewelryOpinion: 'include', priceAlerts: true, zakatReminders: true }
 
-// Local only for now (F-03). Saving to the server comes with the consent endpoints (F-05, W3).
+// Kept on the phone and copied to the profile by useProfileSync (F-03). Consents live in api/consents.ts (F-05).
 export function usePreferences() {
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences)
 
