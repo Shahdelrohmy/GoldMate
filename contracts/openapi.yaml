@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.7.0
+  version: 1.8.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -12,6 +12,8 @@ info:
     LOCAL MARKET PREMIUM: a percentage in app_settings (`local_market_premium_pct`, 0 to 50, edited by the Admin; missing = 0). It is applied
     to /prices/latest, /prices/history, the Vault summary, the calculators, the price check and the zakat value, so they all agree. The
     response shapes do not change. The Spread is still applied after it, only to selling and break-even numbers.
+    v1.8.0 (W4, additions only): invoice product_id, shop offers, shop dashboard, reviews, /marketplace and new Admin settings.
+    A shop's EFFECTIVE premium is the value of its running offer, or its base premium. Price board, catalog and marketplace use it.
     Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
     unauthorized (401), forbidden (403), not_found (404), price_unavailable (404, no price row yet), no_range (404, no price range yet),
     internal_error (500). Every endpoint except /health needs the Supabase token, so any of them can answer 401.
@@ -681,6 +683,7 @@ paths:
                 weight_g: { type: number, minimum: 0.001 }
                 price_piasters: { type: integer, format: int64, minimum: 0, description: "Total, including the making charge" }
                 making_charge_piasters: { type: integer, format: int64, minimum: 0, nullable: true }
+                product_id: { type: string, format: uuid, nullable: true, description: "Optional: the catalog product that was sold (must be mine)" }
       responses:
         "201":
           description: The token to put in the QR code. It is shown only here.
@@ -812,7 +815,7 @@ paths:
       - name: key
         in: path
         required: true
-        schema: { type: string, enum: [default_spread_piasters_per_gram, local_market_premium_pct, zakat_nisab_g, zakat_rate] }
+        schema: { type: string, enum: [default_spread_piasters_per_gram, local_market_premium_pct, zakat_nisab_g, zakat_rate, qr_token_ttl_minutes, deal_threshold_pct, label_tolerance_pct, rating_prior_mean, rating_prior_weight, low_star_weight] }
     get:
       summary: "Admin only. Read one setting"
       responses:
@@ -830,6 +833,8 @@ paths:
       description: |
         default_spread_piasters_per_gram: whole number, 0 or more. local_market_premium_pct: 0 to 50.
         zakat_nisab_g: more than 0. zakat_rate: a FRACTION, more than 0 and at most 1 (0.025 = 2.5%).
+        qr_token_ttl_minutes: whole, 1 to 60. deal_threshold_pct and label_tolerance_pct: 0 to 100.
+        rating_prior_mean: 1 to 5. rating_prior_weight: 0 to 1000. low_star_weight: 1 to 10.
       requestBody:
         required: true
         content:
@@ -909,6 +914,232 @@ paths:
       summary: "Admin only. Delete a range"
       responses:
         "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/offers:
+    get:
+      summary: "My offer (approved shop). Empty list when there is none"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ShopOffer" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: "Start a temporary offer (approved shop)"
+      description: "premium_value uses the shop premium type and must be LOWER than the base premium. 409 premium_not_set, or conflict while another offer is running."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ShopOfferInput" }
+      responses:
+        "201":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopOffer" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/offers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      summary: "End my offer (approved shop)"
+      responses:
+        "204": { description: "No content" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/dashboard:
+    get:
+      summary: "What my shop sells (approved shop)"
+      description: "A sale = a QR invoice that a customer redeemed. No customer identity is returned."
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopDashboard" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/reviews:
+    get:
+      summary: "Reviews of my shop (approved shop)"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shops/me/reviews/{id}/reply:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      summary: "Reply to a review (approved shop)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [reply], properties: { reply: { type: string, minLength: 1, maxLength: 1000 } } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/shops:
+    get:
+      summary: "Approved shops"
+      parameters:
+        - { name: lat, in: query, required: false, schema: { type: number, minimum: -90, maximum: 90 }, description: "Send lat and lng together. Never stored." }
+        - { name: lng, in: query, required: false, schema: { type: number, minimum: -180, maximum: 180 } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [nearest, lowest_premium, price_for_weight, deals, rating, popular], default: nearest } }
+        - { name: premium_type, in: query, required: false, schema: { type: string, enum: [per_piece, per_gram, percent] }, description: "Required when sort = lowest_premium" }
+        - { name: karat, in: query, required: false, schema: { type: integer, enum: [24, 21, 18] }, description: "Required when sort = price_for_weight" }
+        - { name: weight_g, in: query, required: false, schema: { type: number, minimum: 0.001 }, description: "Required when sort = price_for_weight" }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MarketplaceShop" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/deals:
+    get:
+      summary: "Strong deals and running offers"
+      parameters:
+        - { name: lat, in: query, required: false, schema: { type: number, minimum: -90, maximum: 90 }, description: "Send lat and lng together. Never stored." }
+        - { name: lng, in: query, required: false, schema: { type: number, minimum: -180, maximum: 180 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MarketplaceShop" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/shops/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: "One approved shop with its price board"
+      parameters:
+        - { name: lat, in: query, required: false, schema: { type: number, minimum: -90, maximum: 90 }, description: "Send lat and lng together. Never stored." }
+        - { name: lng, in: query, required: false, schema: { type: number, minimum: -180, maximum: 180 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketplaceShopDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/shops/{id}/products:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: "Products of an approved shop"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ShopProduct" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: "One product with its shop"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MarketplaceProduct" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/shops/{id}/reviews:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: "Reviews of a shop"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/shops/{id}/reviews/me:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: "My review of this shop (404 when none)"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      summary: "Write or edit my review (verified purchase only)"
+      description: "403 without a redeemed QR invoice from this shop, or for the shop owner."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReviewInput" }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1207,3 +1438,128 @@ components:
           properties:
             id: { type: string, format: uuid }
             updated_at: { type: string, format: date-time }
+
+    ShopOfferInput:
+      type: object
+      required: [title, premium_value, ends_at]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        premium_value: { type: number, minimum: 0 }
+        ends_at: { type: string, format: date-time, description: "In the future" }
+
+    ShopOffer:
+      allOf:
+        - $ref: "#/components/schemas/ShopOfferInput"
+        - type: object
+          required: [id, premium_type, starts_at, active]
+          properties:
+            id: { type: string, format: uuid }
+            premium_type: { type: string, enum: [per_piece, per_gram, percent] }
+            starts_at: { type: string, format: date-time }
+            active: { type: boolean }
+
+    ReviewInput:
+      type: object
+      required: [rating]
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true, maxLength: 1000 }
+
+    Review:
+      type: object
+      required: [id, rating, comment, reply, replied_at, created_at, mine]
+      properties:
+        id: { type: string, format: uuid }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        reply: { type: string, nullable: true }
+        replied_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        mine: { type: boolean }
+
+    ReviewList:
+      type: object
+      required: [rating, reviews_count, reviews]
+      properties:
+        rating: { type: number, nullable: true, description: "Weighted Bayesian average; null without reviews" }
+        reviews_count: { type: integer }
+        reviews: { type: array, items: { $ref: "#/components/schemas/Review" } }
+
+    MarketplaceShop:
+      type: object
+      description: Public fields only. Never license_path, owner_id or rejection_reason.
+      required: [id, name, address, phone, latitude, longitude, distance_km, premium, comparison, is_strong_deal, active_offer, rating, reviews_count, price_for_weight_piasters]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        latitude: { type: number, nullable: true }
+        longitude: { type: number, nullable: true }
+        distance_km: { type: number, nullable: true }
+        premium: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/ShopPremium" }], description: "Effective premium" }
+        comparison:
+          type: object
+          required: [label, based_on_shops]
+          properties:
+            label: { type: string, enum: [below, at, above, not_enough_data], description: "Against the median of shops with the same premium type; not_enough_data under 3 shops" }
+            based_on_shops: { type: integer }
+        is_strong_deal: { type: boolean }
+        active_offer: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/ShopOffer" }] }
+        rating: { type: number, nullable: true }
+        reviews_count: { type: integer }
+        price_for_weight_piasters: { type: integer, format: int64, nullable: true }
+
+    MarketplaceShopDetail:
+      allOf:
+        - $ref: "#/components/schemas/MarketplaceShop"
+        - type: object
+          required: [price_board]
+          properties:
+            price_board: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/PriceBoard" }] }
+
+    MarketplaceProduct:
+      allOf:
+        - $ref: "#/components/schemas/ShopProduct"
+        - type: object
+          required: [shop]
+          properties:
+            shop: { $ref: "#/components/schemas/MarketplaceShop" }
+
+    SalesTotals:
+      type: object
+      required: [count, weight_g, amount_piasters]
+      properties:
+        count: { type: integer }
+        weight_g: { type: number }
+        amount_piasters: { type: integer, format: int64 }
+
+    ShopDashboard:
+      type: object
+      required: [today, month, all_time, by_piece_type, by_karat, top_products, recent_invoices, unredeemed_count, rating, reviews_count, active_offer]
+      properties:
+        today: { $ref: "#/components/schemas/SalesTotals" }
+        month: { $ref: "#/components/schemas/SalesTotals" }
+        all_time: { $ref: "#/components/schemas/SalesTotals" }
+        by_piece_type: { type: object, additionalProperties: { $ref: "#/components/schemas/SalesTotals" }, description: "Keys: coin, bar, jewelry (all time)" }
+        by_karat: { type: object, additionalProperties: { $ref: "#/components/schemas/SalesTotals" }, description: "Keys: 24, 21, 18 (all time)" }
+        top_products:
+          type: array
+          items: { type: object, required: [product_id, name, count], properties: { product_id: { type: string, format: uuid }, name: { type: string }, count: { type: integer } } }
+        recent_invoices:
+          type: array
+          items:
+            type: object
+            required: [id, piece_type, karat, weight_g, price_piasters, status, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              piece_type: { type: string, enum: [coin, bar, jewelry] }
+              karat: { type: integer, enum: [24, 21, 18] }
+              weight_g: { type: number }
+              price_piasters: { type: integer, format: int64 }
+              status: { type: string, enum: [redeemed, pending, expired] }
+              created_at: { type: string, format: date-time }
+        unredeemed_count: { type: integer }
+        rating: { type: number, nullable: true }
+        reviews_count: { type: integer }
+        active_offer: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/ShopOffer" }] }
