@@ -64,6 +64,7 @@ describe('getZakatStatus: nothing in the Vault', () => {
       days_remaining: null,
       is_due: false,
       zakat_due_piasters: null,
+      last_paid_on: null,
       disclaimer: 'This is a calculation aid, not a fatwa.',
       is_estimate: true,
     })
@@ -89,6 +90,7 @@ describe('getZakatStatus: the hawl', () => {
       days_remaining: 182,
       is_due: false,
       zakat_due_piasters: null,
+      last_paid_on: null,
       disclaimer: 'This is a calculation aid, not a fatwa.',
       is_estimate: true,
     })

@@ -6,6 +6,7 @@ import { readPremiumPct } from './marketPremium.js'
 import { computeZakatStatus, decideHawl, findHawlStart, totalPureMg, type ZakatRecord } from '../domain/zakat.js'
 import { AppError } from '../middleware/error.js'
 import { todayInEgypt } from './vaultInput.js'
+import type { ZakatPaymentInput } from './zakatInput.js'
 
 // Zakat business rules (F-14). HTTP lives in routes/, queries in db/, formulas in domain/.
 
@@ -80,11 +81,12 @@ export async function refreshHawl(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, us
 
 /** The zakat status of one user. `now` is a parameter only so tests can fix the date. */
 export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo, userId: string, now: Date = new Date()) {
-  const [hawl, price, ratePct, premiumPct] = await Promise.all([
+  const [hawl, price, ratePct, premiumPct, lastPaidOn] = await Promise.all([
     refreshHawl(vaultRepo, zakatRepo, userId, now),
     vaultRepo.latestPrice(),
     readRatePct(vaultRepo),
     readPremiumPct((key) => vaultRepo.setting(key)),
+    zakatRepo.lastPaidOn(userId),
   ])
 
   if (!price) {
@@ -112,7 +114,29 @@ export async function getZakatStatus(vaultRepo: VaultRepo, zakatRepo: ZakatRepo,
     days_remaining: result.daysRemaining,
     is_due: result.zakatDue,
     zakat_due_piasters: result.zakatDuePiasters,
+    last_paid_on: lastPaidOn,
     disclaimer: ZAKAT_DISCLAIMER,
     is_estimate: true,
   }
+}
+
+/**
+ * "I paid zakat" (F-14): saves one payment and returns the new status.
+ * It never touches the hawl: only the payment row is written.
+ * The price is checked BEFORE saving, so a 404 never leaves a saved payment behind.
+ */
+export async function recordZakatPayment(
+  vaultRepo: VaultRepo,
+  zakatRepo: ZakatRepo,
+  userId: string,
+  input: ZakatPaymentInput,
+  now: Date = new Date(),
+) {
+  if (!(await vaultRepo.latestPrice())) {
+    throw new AppError(404, 'price_unavailable', 'No price data available')
+  }
+
+  await zakatRepo.addPayment(userId, input.paid_on, input.amount_piasters)
+
+  return getZakatStatus(vaultRepo, zakatRepo, userId, now)
 }

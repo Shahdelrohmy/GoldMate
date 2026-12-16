@@ -4,6 +4,7 @@ import type { AdminRepo } from './db/admin.js'
 import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
+import type { ShopsRepo } from './db/shops.js'
 import type { VaultRepo } from './db/vault.js'
 import type { ZakatRepo } from './db/zakat.js'
 import { cors } from './middleware/cors.js'
@@ -16,6 +17,7 @@ import { healthRouter } from './routes/health.js'
 import { meRouter } from './routes/me.js'
 import { priceCheckRouter } from './routes/priceCheck.js'
 import { pricesRouter } from './routes/prices.js'
+import { shopsRouter } from './routes/shops.js'
 import { vaultRouter } from './routes/vault.js'
 import { zakatRouter } from './routes/zakat.js'
 import type { TokenVerifier } from './services/auth.js'
@@ -30,6 +32,7 @@ export function createApp(deps: {
   accountRepo?: AccountRepo
   priceRangesRepo?: PriceRangesRepo
   adminRepo?: AdminRepo
+  shopsRepo?: ShopsRepo
   /** Browser origins that may call the API (the Admin web). */
   adminWebOrigins?: string[]
 }): Express {
@@ -47,6 +50,8 @@ export function createApp(deps: {
   if (deps.vaultRepo && deps.zakatRepo) app.use(zakatRouter(deps.verifyToken, deps.vaultRepo, deps.zakatRepo))
   if (deps.vaultRepo && deps.priceRangesRepo) app.use(priceCheckRouter(deps.verifyToken, deps.vaultRepo, deps.priceRangesRepo))
   if (deps.consentsRepo) app.use(consentsRouter(deps.verifyToken, deps.consentsRepo))
+
+  if (deps.shopsRepo) app.use(shopsRouter(deps.verifyToken, deps.shopsRepo))
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 

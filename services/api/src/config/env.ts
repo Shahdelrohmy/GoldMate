@@ -15,6 +15,9 @@ const schema = z
     // The hourly price job (F-07). OFF by default: only ONE running API should turn it on,
     // otherwise every developer's machine would add its own price row every hour.
     PRICE_JOB_ENABLED: z.enum(['true', 'false']).default('false'),
+    // The daily zakat reminder job (F-14). OFF by default, for the same reason as the price job:
+    // only ONE running API should turn it on.
+    ZAKAT_REMINDER_JOB_ENABLED: z.enum(['true', 'false']).default('false'),
     // Price sources (F-07). Optional: the defaults are in services/priceFetcher.ts.
     GOLD_PRICE_API_URL: optionalUrl,
     FX_API_URL: optionalUrl,
@@ -33,6 +36,8 @@ export type Env = {
   supabaseSecretKey: string
   /** True only when PRICE_JOB_ENABLED=true. */
   priceJobEnabled: boolean
+  /** True only when ZAKAT_REMINDER_JOB_ENABLED=true. */
+  zakatReminderJobEnabled: boolean
   /** undefined = use the default gold price URL. */
   goldPriceApiUrl: string | undefined
   /** undefined = use the default USD/EGP URL. */
@@ -55,6 +60,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     supabaseUrl: v.SUPABASE_URL,
     supabaseSecretKey: key,
     priceJobEnabled: v.PRICE_JOB_ENABLED === 'true',
+    zakatReminderJobEnabled: v.ZAKAT_REMINDER_JOB_ENABLED === 'true',
     goldPriceApiUrl: v.GOLD_PRICE_API_URL,
     fxApiUrl: v.FX_API_URL,
     adminWebOrigins: v.ADMIN_WEB_ORIGINS.split(',').map((o) => o.trim()).filter((o) => o !== ''),

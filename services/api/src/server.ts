@@ -7,11 +7,13 @@ import { createAccountRepo } from './db/account.js'
 import { createConsentsRepo } from './db/consents.js'
 import { createAdminClient } from './db/supabase.js'
 import { createPriceRangesRepo } from './db/priceRanges.js'
+import { createShopsRepo } from './db/shops.js'
 import { createVaultRepo } from './db/vault.js'
 import { createZakatRepo } from './db/zakat.js'
 import { createSupabaseVerifier } from './services/auth.js'
 import { fetchPrices } from './services/priceFetcher.js'
 import { startPriceJob } from './services/priceJob.js'
+import { startZakatReminderJob } from './services/zakatReminderJob.js'
 
 const env = loadEnv()
 const supabase = createAdminClient(env.supabaseUrl, env.supabaseSecretKey)
@@ -25,6 +27,7 @@ const app = createApp({
   accountRepo: createAccountRepo(supabase),
   priceRangesRepo: createPriceRangesRepo(supabase),
   adminRepo: createAdminRepo(supabase),
+  shopsRepo: createShopsRepo(supabase),
   adminWebOrigins: env.adminWebOrigins,
 })
 
@@ -32,6 +35,12 @@ if (env.priceJobEnabled) {
   const sources = { goldUrl: env.goldPriceApiUrl, fxUrl: env.fxApiUrl }
   startPriceJob({ fetchPrices: () => fetchPrices(sources), save: (prices) => saveGoldPrice(supabase, prices) })
   console.log('Hourly price job is ON')
+}
+
+if (env.zakatReminderJobEnabled) {
+  const zakatRepo = createZakatRepo(supabase)
+  startZakatReminderJob({ listActiveHawls: () => zakatRepo.listActiveHawls() })
+  console.log('Daily zakat reminder job is ON')
 }
 
 app.listen(env.port, () => {
