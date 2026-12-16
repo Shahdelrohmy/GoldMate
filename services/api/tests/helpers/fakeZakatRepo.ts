@@ -24,6 +24,11 @@ export function fakeZakatRepo(initial: Record<string, string | null> = {}, exist
       const dates = payments.filter((p) => p.userId === userId).map((p) => p.paidOn)
       return dates.length > 0 ? dates.sort().at(-1)! : null
     },
+    async listActiveHawls() {
+      return [...rows.entries()]
+        .filter((entry): entry is [string, string] => entry[1] !== null)
+        .map(([userId, hawlStartOn]) => ({ userId, hawlStartOn }))
+    },
   }
 
   return { repo, writes, rows, payments }
