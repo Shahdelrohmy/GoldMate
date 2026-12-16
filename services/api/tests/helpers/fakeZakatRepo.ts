@@ -1,9 +1,13 @@
 import type { ZakatRepo } from '../../src/db/zakat.js'
 
+export type FakePayment = { userId: string; paidOn: string; amountPiasters: number }
+
 // In-memory ZakatRepo. `writes` lists every saveHawlStart call, so tests can check what was (not) written.
-export function fakeZakatRepo(initial: Record<string, string | null> = {}) {
+// `payments` lists every payment (the optional 2nd argument adds payments that already exist).
+export function fakeZakatRepo(initial: Record<string, string | null> = {}, existingPayments: FakePayment[] = []) {
   const rows = new Map<string, string | null>(Object.entries(initial))
   const writes: Array<{ userId: string; hawlStartOn: string | null }> = []
+  const payments: FakePayment[] = [...existingPayments]
 
   const repo: ZakatRepo = {
     async getHawl(userId) {
@@ -13,7 +17,14 @@ export function fakeZakatRepo(initial: Record<string, string | null> = {}) {
       rows.set(userId, hawlStartOn)
       writes.push({ userId, hawlStartOn })
     },
+    async addPayment(userId, paidOn, amountPiasters) {
+      payments.push({ userId, paidOn, amountPiasters })
+    },
+    async lastPaidOn(userId) {
+      const dates = payments.filter((p) => p.userId === userId).map((p) => p.paidOn)
+      return dates.length > 0 ? dates.sort().at(-1)! : null
+    },
   }
 
-  return { repo, writes, rows }
+  return { repo, writes, rows, payments }
 }
