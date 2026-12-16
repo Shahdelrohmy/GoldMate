@@ -1,0 +1,25 @@
+/* Design tokens of the Admin web (AGENTS.md: no raw colors inside pages). Values follow the mobile gold theme in spirit. */
+:root {
+  --color-bg: #f6f5f2;
+  --color-surface: #ffffff;
+  --color-sidebar: #1f1b16;
+  --color-sidebar-text: #e9e4d8;
+  --color-text: #1d1a15;
+  --color-muted: #6b665c;
+  --color-border: #dcd8cd;
+  --color-gold: #b8891a;
+  --color-gold-strong: #8f6a10;
+  --color-on-gold: #ffffff;
+  --color-danger: #b42318;
+  --color-success: #1a7f4b;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --radius: 8px;
+  --font: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sidebar-width: 240px;
+}

@@ -84,7 +84,12 @@ function hijriLabel(gregorian: string | null | undefined, raw: string | null | u
 }
 
 export function toZakatStatus(dto: ZakatStatusDto, language: Language): ZakatStatus {
-  const base: ZakatStatus = { pureGoldG: dto.pure_weight_g, nisabG: dto.nisab_g, aboveNisab: dto.above_nisab }
+  const base: ZakatStatus = {
+    pureGoldG: dto.pure_weight_g,
+    nisabG: dto.nisab_g,
+    aboveNisab: dto.above_nisab,
+    lastPaidOn: dto.last_paid_on ?? undefined,
+  }
   if (!dto.above_nisab) return base
   const start = hijriLabel(dto.hawl_start_gregorian, dto.hawl_start_hijri, language)
   // The API sends the hawl end (contract 1.4.0). Older mock files only have days_remaining, so keep that as a fallback.

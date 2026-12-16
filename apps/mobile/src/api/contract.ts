@@ -65,7 +65,15 @@ export type ZakatStatusDto = {
   is_due?: boolean
   is_estimate?: boolean
   zakat_due_piasters?: number | null
+  /** Date of the newest "I paid zakat" record (YYYY-MM-DD), or null. Added in contract 1.7.0 (W3, B2). */
+  last_paid_on?: string | null
   disclaimer?: string
+}
+
+/** Body of POST /zakat/payments (W3, B2). Date is Africa/Cairo, not in the future; amount is a positive whole number of piasters. */
+export type ZakatPaymentInput = {
+  paid_on: string
+  amount_piasters: number
 }
 
 export type MakingChargeDto = {
