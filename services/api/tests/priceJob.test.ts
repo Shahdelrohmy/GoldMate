@@ -74,3 +74,25 @@ describe('PRICE_JOB_ENABLED', () => {
     expect(() => loadEnv({ ...base, PRICE_JOB_ENABLED: 'yes' })).toThrow(/PRICE_JOB_ENABLED/)
   })
 })
+describe('ZAKAT_REMINDER_JOB_ENABLED', () => {
+  const base = { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_SECRET_KEY: 'x' }
+
+  it('is off by default', () => {
+    expect(loadEnv(base).zakatReminderJobEnabled).toBe(false)
+  })
+
+  it('is on only for "true"', () => {
+    expect(loadEnv({ ...base, ZAKAT_REMINDER_JOB_ENABLED: 'true' }).zakatReminderJobEnabled).toBe(true)
+    expect(loadEnv({ ...base, ZAKAT_REMINDER_JOB_ENABLED: 'false' }).zakatReminderJobEnabled).toBe(false)
+  })
+
+  it('rejects any other value instead of guessing', () => {
+    expect(() => loadEnv({ ...base, ZAKAT_REMINDER_JOB_ENABLED: 'yes' })).toThrow(/ZAKAT_REMINDER_JOB_ENABLED/)
+  })
+
+  it('does not turn on the price job, and the other way round', () => {
+    const env = loadEnv({ ...base, ZAKAT_REMINDER_JOB_ENABLED: 'true' })
+    expect(env.priceJobEnabled).toBe(false)
+    expect(loadEnv({ ...base, PRICE_JOB_ENABLED: 'true' }).zakatReminderJobEnabled).toBe(false)
+  })
+})
