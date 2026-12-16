@@ -286,5 +286,7 @@
   "zakatAmountPaid": "المبلغ المدفوع",
   "zakatAmountInvalid": "أدخل مبلغًا أكبر من صفر.",
   "zakatPayError": "تعذّر حفظ الدفع. حاول مرة أخرى.",
-  "egpUnit": "ج.م"
+  "egpUnit": "ج.م",
+  "adminWebOnlyTitle": "لوحة الأدمن من الويب بس",
+  "adminWebOnlyBody": "حساب الأدمن مش بيشتغل من التطبيق. ادخل من لوحة الإدارة على الويب."
 }

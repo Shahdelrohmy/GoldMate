@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Alert } from 'react-native'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useLanguage } from '../i18n'
@@ -5,7 +6,13 @@ import { AuthScreen, type AuthMode, type AuthValues } from '../screens'
 
 export default function AuthRoute() {
   const { t } = useLanguage()
-  const { signIn, signUp, resetPassword } = useAuth()
+  const { signIn, signUp, resetPassword, adminBlocked, clearAdminBlocked } = useAuth()
+
+  useEffect(() => {
+    if (!adminBlocked) return
+    Alert.alert(t('adminWebOnlyTitle'), t('adminWebOnlyBody'))
+    clearAdminBlocked()
+  }, [adminBlocked, clearAdminBlocked, t])
 
   async function onSubmit(mode: AuthMode, values: AuthValues) {
     try {

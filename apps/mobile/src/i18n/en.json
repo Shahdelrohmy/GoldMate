@@ -286,5 +286,7 @@
   "zakatAmountPaid": "Amount paid",
   "zakatAmountInvalid": "Enter an amount greater than zero.",
   "zakatPayError": "The payment could not be saved. Try again.",
-  "egpUnit": "EGP"
+  "egpUnit": "EGP",
+  "adminWebOnlyTitle": "Admin Panel is web only",
+  "adminWebOnlyBody": "Admin accounts cannot use the app. Please sign in from the web Admin Panel."
 }
