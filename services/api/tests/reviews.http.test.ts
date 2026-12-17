@@ -93,7 +93,7 @@ function setup(options: { settings?: Record<string, unknown>; redeemed?: string[
   const addReview = (tenantId: string, userId: string, rating: number, comment: string | null = null) =>
     repo.upsert(tenantId, userId, { rating, comment })
 
-  return { shop, otherShop, repo, rows, redeemed, send, addReview }
+  return { shop, otherShop, pendingShop, repo, rows, redeemed, send, addReview }
 }
 
 describe('shop side: GET /shops/me/reviews', () => {
@@ -251,5 +251,17 @@ describe('marketplace: /marketplace/shops/:id/reviews/me', () => {
     s.redeemed.add(`${s.shop.id}:${CUSTOMER}`)
     const res = await s.send('put', `/marketplace/shops/${s.shop.id}/reviews/me`, 'customer', body)
     expect(res.status).toBe(400)
+  })
+})
+describe('marketplace reviews: a shop that is not approved', () => {
+  it('404 on read, my review and write, even with a redeemed invoice', async () => {
+    const s = setup()
+    s.redeemed.add(`${s.pendingShop.id}:${CUSTOMER}`)
+    const base = `/marketplace/shops/${s.pendingShop.id}/reviews`
+
+    expect((await s.send('get', base)).status).toBe(404)
+    expect((await s.send('get', `${base}/me`)).status).toBe(404)
+    expect((await s.send('put', `${base}/me`, 'customer', { rating: 5 })).status).toBe(404)
+    expect(s.rows).toHaveLength(0)
   })
 })
