@@ -7,7 +7,7 @@ import type { ShopInput, ShopUpdateInput } from './shopsInput.js'
 // Registering never changes the user's role: the role becomes `shop` only when the Admin approves.
 
 /** The Shop schema of the contract. No owner_id: that field is for the Admin only. */
-function toShop(row: ShopRow) {
+export function toShop(row: ShopRow) {
   const { owner_id: _owner, premium_type, premium_value, ...shop } = row
   const premium = premium_type === null || premium_value === null ? null : { type: premium_type, value: premium_value }
   return { ...shop, premium }

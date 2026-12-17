@@ -19,12 +19,15 @@ import { healthRouter } from './routes/health.js'
 import { invoicesRouter } from './routes/invoices.js'
 import { meRouter } from './routes/me.js'
 import { offersRouter } from './routes/offers.js'
+import { premiumRouter } from './routes/premium.js'
 import { priceCheckRouter } from './routes/priceCheck.js'
 import { pricesRouter } from './routes/prices.js'
 import { shopsRouter } from './routes/shops.js'
 import { vaultRouter } from './routes/vault.js'
 import { zakatRouter } from './routes/zakat.js'
 import type { TokenVerifier } from './services/auth.js'
+import type { PriceReader } from './services/premium.js'
+import { getLatestPriceSnapshot } from './services/prices.js'
 
 // Builds the Express app. No listening and no env reads here, so tests can create it freely.
 export function createApp(deps: {
@@ -39,6 +42,8 @@ export function createApp(deps: {
   shopsRepo?: ShopsRepo
   invoicesRepo?: InvoicesRepo
   offersRepo?: OffersRepo
+  /** Latest market price. Default: read with `supabase`. Tests pass their own. */
+  readPrice?: PriceReader
   /** Browser origins that may call the API (the Admin web). */
   adminWebOrigins?: string[]
 }): Express {
@@ -62,6 +67,12 @@ export function createApp(deps: {
   if (deps.shopsRepo && deps.invoicesRepo) app.use(invoicesRouter(deps.verifyToken, deps.shopsRepo, deps.invoicesRepo, deps.vaultRepo, deps.zakatRepo))
 
   if (deps.shopsRepo && deps.offersRepo) app.use(offersRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo))
+
+  const { supabase } = deps
+  const readPrice = deps.readPrice ?? (supabase && (() => getLatestPriceSnapshot(supabase)))
+  if (deps.shopsRepo && deps.offersRepo && readPrice) {
+    app.use(premiumRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo, readPrice))
+  }
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 
