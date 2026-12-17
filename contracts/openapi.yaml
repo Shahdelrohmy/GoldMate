@@ -1018,7 +1018,7 @@ paths:
       parameters:
         - { name: lat, in: query, required: false, schema: { type: number, minimum: -90, maximum: 90 }, description: "Send lat and lng together. Never stored." }
         - { name: lng, in: query, required: false, schema: { type: number, minimum: -180, maximum: 180 } }
-        - { name: sort, in: query, required: false, schema: { type: string, enum: [nearest, lowest_premium, price_for_weight, deals, rating, popular], default: nearest } }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [nearest, lowest_premium, price_for_weight, deals, rating, popular], default: nearest }, description: "rating: higher rating first, unrated shops last, then nearest, then shop name. popular: more reviews first, then higher rating, then nearest, then shop name. For every sort, ties go to the nearest, then the name." }
         - { name: premium_type, in: query, required: false, schema: { type: string, enum: [per_piece, per_gram, percent] }, description: "Required when sort = lowest_premium" }
         - { name: karat, in: query, required: false, schema: { type: integer, enum: [24, 21, 18] }, description: "Required when sort = price_for_weight" }
         - { name: weight_g, in: query, required: false, schema: { type: number, minimum: 0.001 }, description: "Required when sort = price_for_weight" }

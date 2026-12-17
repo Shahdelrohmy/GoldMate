@@ -233,6 +233,7 @@ describe('admin settings added in W4', () => {
     ['label_tolerance_pct', 5, -1],
     ['rating_prior_mean', 3.5, 0],
     ['rating_prior_weight', 5, 1001],
+    ['rating_prior_weight', 1, 0],
     ['low_star_weight', 2, 0.5],
   ])('%s saves %s and refuses %s', async (key, good, bad) => {
     const { repo } = fakeAdminRepo()

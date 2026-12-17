@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Premium } from '../domain/offers.js'
 import type { ShopRow } from './admin.js'
 
 // "My shop" queries (F-18). The client uses the secret key, which BYPASSES RLS:
@@ -27,6 +28,8 @@ export type ShopsRepo = {
    * null = nothing was updated (no shop, or its status changed in the meantime).
    */
   updateOwn(ownerId: string, currentStatus: EditableShopStatus, changes: Partial<ShopFields>): Promise<ShopRow | null>
+  /** Saves the premium of this owner's shop, only while it is approved. null = nothing was updated. */
+  setPremium(ownerId: string, premium: Premium): Promise<ShopRow | null>
 }
 
 const SHOP_COLUMNS =
@@ -80,6 +83,18 @@ export function createShopsRepo(client: SupabaseClient): ShopsRepo {
         .select(SHOP_COLUMNS)
         .maybeSingle()
       check('update my shop', error)
+      return data ? toShop(data) : null
+    },
+
+    async setPremium(ownerId, premium) {
+      const { data, error } = await client
+        .from('shops')
+        .update({ premium_type: premium.type, premium_value: premium.value })
+        .eq('owner_id', ownerId)
+        .eq('status', 'approved')
+        .select(SHOP_COLUMNS)
+        .maybeSingle()
+      check('set shop premium', error)
       return data ? toShop(data) : null
     },
   }

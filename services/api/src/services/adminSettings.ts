@@ -28,7 +28,7 @@ const rules: Record<string, z.ZodType<number>> = {
   [DEAL_THRESHOLD_SETTING_KEY]: between(0, 100),
   [LABEL_TOLERANCE_SETTING_KEY]: between(0, 100),
   [RATING_PRIOR_MEAN_SETTING_KEY]: between(1, 5),
-  [RATING_PRIOR_WEIGHT_SETTING_KEY]: between(0, 1000),
+  [RATING_PRIOR_WEIGHT_SETTING_KEY]: between(1, 1000), // 0 would break the rating formula
   [LOW_STAR_WEIGHT_SETTING_KEY]: between(1, 10),
 }
 

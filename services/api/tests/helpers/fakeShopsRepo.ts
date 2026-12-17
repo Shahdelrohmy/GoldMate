@@ -44,6 +44,13 @@ export function fakeShopsRepo(initial: ShopRow[] = []) {
       rows.set(ownerId, updated)
       return updated
     },
+    async setPremium(ownerId, premium) {
+      const row = rows.get(ownerId)
+      if (!row || row.status !== 'approved') return null
+      const updated = { ...row, premium_type: premium.type, premium_value: premium.value }
+      rows.set(ownerId, updated)
+      return updated
+    },
   }
 
   return { repo, rows }

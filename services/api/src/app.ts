@@ -4,8 +4,11 @@ import type { AdminRepo } from './db/admin.js'
 import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
 import type { InvoicesRepo } from './db/invoices.js'
+import type { MarketplaceRepo } from './db/marketplace.js'
 import type { OffersRepo } from './db/offers.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
+import type { ReviewsRepo } from './db/reviews.js'
+import type { ProductsRepo } from './db/products.js'
 import type { ShopsRepo } from './db/shops.js'
 import type { VaultRepo } from './db/vault.js'
 import type { ZakatRepo } from './db/zakat.js'
@@ -17,14 +20,20 @@ import { calculatorsRouter } from './routes/calculators.js'
 import { consentsRouter } from './routes/consents.js'
 import { healthRouter } from './routes/health.js'
 import { invoicesRouter } from './routes/invoices.js'
+import { marketplaceRouter } from './routes/marketplace.js'
 import { meRouter } from './routes/me.js'
 import { offersRouter } from './routes/offers.js'
+import { premiumRouter } from './routes/premium.js'
 import { priceCheckRouter } from './routes/priceCheck.js'
 import { pricesRouter } from './routes/prices.js'
+import { productsRouter } from './routes/products.js'
+import { reviewsRouter } from './routes/reviews.js'
 import { shopsRouter } from './routes/shops.js'
 import { vaultRouter } from './routes/vault.js'
 import { zakatRouter } from './routes/zakat.js'
 import type { TokenVerifier } from './services/auth.js'
+import type { PriceReader } from './services/premium.js'
+import { getLatestPriceSnapshot } from './services/prices.js'
 
 // Builds the Express app. No listening and no env reads here, so tests can create it freely.
 export function createApp(deps: {
@@ -39,6 +48,11 @@ export function createApp(deps: {
   shopsRepo?: ShopsRepo
   invoicesRepo?: InvoicesRepo
   offersRepo?: OffersRepo
+  productsRepo?: ProductsRepo
+  marketplaceRepo?: MarketplaceRepo
+  reviewsRepo?: ReviewsRepo
+  /** Latest market price. Default: read with `supabase`. Tests pass their own. */
+  readPrice?: PriceReader
   /** Browser origins that may call the API (the Admin web). */
   adminWebOrigins?: string[]
 }): Express {
@@ -62,6 +76,23 @@ export function createApp(deps: {
   if (deps.shopsRepo && deps.invoicesRepo) app.use(invoicesRouter(deps.verifyToken, deps.shopsRepo, deps.invoicesRepo, deps.vaultRepo, deps.zakatRepo))
 
   if (deps.shopsRepo && deps.offersRepo) app.use(offersRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo))
+
+  const { supabase } = deps
+  const readPrice = deps.readPrice ?? (supabase && (() => getLatestPriceSnapshot(supabase)))
+  if (deps.shopsRepo && deps.offersRepo && readPrice) {
+    app.use(premiumRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo, readPrice))
+  }
+
+  if (deps.shopsRepo && deps.offersRepo && deps.productsRepo && readPrice) {
+    app.use(productsRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo, deps.productsRepo, readPrice))
+  }
+
+  if (deps.marketplaceRepo && deps.productsRepo && readPrice) {
+    const market = { market: deps.marketplaceRepo, products: deps.productsRepo, readPrice }
+    app.use(marketplaceRouter(deps.verifyToken, market))
+  }
+
+  if (deps.shopsRepo && deps.reviewsRepo) app.use(reviewsRouter(deps.verifyToken, deps.shopsRepo, deps.reviewsRepo))
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 
