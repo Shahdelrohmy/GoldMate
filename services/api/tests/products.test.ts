@@ -3,7 +3,7 @@ import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
 import type { ProductRow, ProductsRepo } from '../src/db/products.js'
-import { productPricePiasters } from '../src/domain/premium.js'
+import { effectivePremium, productPricePiasters } from '../src/domain/premium.js'
 import { AppError } from '../src/middleware/error.js'
 import type { TokenVerifier } from '../src/services/auth.js'
 import { fakeShopsRepo, shopRow } from './helpers/fakeShopsRepo.js'
@@ -155,5 +155,33 @@ describe('/shops/me/products', () => {
   it('403 for a customer or a shop that is not approved', async () => {
     expect((await setup().send('get', '', undefined, 'customer')).status).toBe(403)
     expect((await setup({ status: 'pending' }).send('post', '', coin)).status).toBe(403)
+  })
+})
+
+describe('B7: product price with the effective premium, 3 types x running / finished / no offer (checked by hand)', () => {
+  // 8 g of 21K = 4200000 of gold.
+  it.each([
+    ['per_piece', 10_000, 4_000, 'running', 4_204_000],
+    ['per_piece', 10_000, 4_000, 'finished', 4_210_000],
+    ['per_piece', 10_000, 4_000, 'none', 4_210_000],
+    ['per_gram', 5000, 3000, 'running', 4_224_000],
+    ['per_gram', 5000, 3000, 'finished', 4_240_000],
+    ['per_gram', 5000, 3000, 'none', 4_240_000],
+    ['percent', 2, 1, 'running', 4_242_000],
+    ['percent', 2, 1, 'finished', 4_284_000],
+    ['percent', 2, 1, 'none', 4_284_000],
+  ] as const)('%s base %d offer %d, %s = %d', (type, baseValue, offerValue, state, expected) => {
+    const window =
+      state === 'none'
+        ? null
+        : {
+            premium_type: type,
+            premium_value: offerValue,
+            starts_at: '2000-01-01T00:00:00Z',
+            ends_at: state === 'finished' ? '2026-12-01T00:00:00Z' : '2100-01-01T00:00:00Z',
+          }
+    const premium = effectivePremium({ type, value: baseValue }, window, new Date('2026-12-17T10:00:00Z'))
+    expect(premium).not.toBeNull()
+    expect(productPricePiasters(8, 21, 600_000, premium!)).toBe(expected)
   })
 })

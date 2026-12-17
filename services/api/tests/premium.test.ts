@@ -158,3 +158,31 @@ describe('GET /shops/me/price-board', () => {
     expect((await setup({ status: 'suspended' }).board()).status).toBe(403)
   })
 })
+
+describe('B7: effective premium and shop gram price, 3 types x running / finished / no offer (checked by hand)', () => {
+  const FINISHED = '2026-12-01T00:00:00Z'
+  // [type, base, offer, state, expected premium value, expected 21K gram price]. Market 21K = 525000.
+  it.each([
+    ['per_piece', 10_000, 4_000, 'running', 4_000, 525_000],
+    ['per_piece', 10_000, 4_000, 'finished', 10_000, 525_000],
+    ['per_piece', 10_000, 4_000, 'none', 10_000, 525_000],
+    ['per_gram', 5000, 3000, 'running', 3000, 528_000],
+    ['per_gram', 5000, 3000, 'finished', 5000, 530_000],
+    ['per_gram', 5000, 3000, 'none', 5000, 530_000],
+    ['percent', 2, 1, 'running', 1, 530_250],
+    ['percent', 2, 1, 'finished', 2, 535_500],
+    ['percent', 2, 1, 'none', 2, 535_500],
+  ] as const)('%s base %d offer %d, %s', (type, baseValue, offerValue, state, expectedValue, expected21) => {
+    const window =
+      state === 'none'
+        ? null
+        : offer({
+            premium_type: type,
+            premium_value: offerValue,
+            ...(state === 'finished' ? { ends_at: FINISHED } : {}),
+          })
+    const result = effectivePremium({ type, value: baseValue }, window, NOW)
+    expect(result).toEqual({ type, value: expectedValue })
+    expect(shopGramPricePiasters(525_000, result as Premium)).toBe(expected21)
+  })
+})

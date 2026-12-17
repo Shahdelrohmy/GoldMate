@@ -177,3 +177,39 @@ describe('other marketplace endpoints', () => {
     expect((await send('/products/abc')).status).toBe(404)
   })
 })
+
+describe('B7: price_for_weight compares final prices across premium types', () => {
+  const typed = (n: number, type: 'per_piece' | 'per_gram' | 'percent', value: number): PublicShopRow => ({
+    ...shop(n, value),
+    premium_type: type,
+  })
+  const window = (premium_type: OfferRow['premium_type'], premium_value: number, ends_at: string): OfferRow => ({
+    id: 'o',
+    title: 'Offer',
+    premium_type,
+    premium_value,
+    starts_at: '2000-01-01T00:00:00Z',
+    ends_at,
+  })
+
+  it('sorts by the real price; a finished offer is ignored, a running one counts', async () => {
+    // 8 g of 21K = 4200000 of gold.
+    const shops = [
+      typed(1, 'percent', 3), // 4200000 x 1.03 = 4326000
+      typed(2, 'percent', 2), // running offer 1%: 4200000 x 1.01 = 4242000
+      typed(3, 'per_gram', 5000), // finished offer 1000 is ignored: 4200000 + 8 x 5000 = 4240000
+      typed(4, 'per_piece', 10_000), // 4200000 + 10000 = 4210000
+    ]
+    const offers: [string, OfferRow][] = [
+      [id(2), window('percent', 1, '2100-01-01T00:00:00Z')],
+      [id(3), window('per_gram', 1000, '2026-12-01T00:00:00Z')],
+    ]
+    const res = await setup({ shops, offers })('/shops?sort=price_for_weight&karat=21&weight_g=8')
+
+    expect(res.status).toBe(200)
+    expect(ids(res.body)).toEqual([id(4), id(3), id(2), id(1)])
+    expect(res.body.map((s: { price_for_weight_piasters: number }) => s.price_for_weight_piasters)).toEqual([
+      4_210_000, 4_240_000, 4_242_000, 4_326_000,
+    ])
+  })
+})
