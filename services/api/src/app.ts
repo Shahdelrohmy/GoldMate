@@ -7,6 +7,7 @@ import type { InvoicesRepo } from './db/invoices.js'
 import type { MarketplaceRepo } from './db/marketplace.js'
 import type { OffersRepo } from './db/offers.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
+import type { ReviewsRepo } from './db/reviews.js'
 import type { ProductsRepo } from './db/products.js'
 import type { ShopsRepo } from './db/shops.js'
 import type { VaultRepo } from './db/vault.js'
@@ -26,6 +27,7 @@ import { premiumRouter } from './routes/premium.js'
 import { priceCheckRouter } from './routes/priceCheck.js'
 import { pricesRouter } from './routes/prices.js'
 import { productsRouter } from './routes/products.js'
+import { reviewsRouter } from './routes/reviews.js'
 import { shopsRouter } from './routes/shops.js'
 import { vaultRouter } from './routes/vault.js'
 import { zakatRouter } from './routes/zakat.js'
@@ -48,6 +50,7 @@ export function createApp(deps: {
   offersRepo?: OffersRepo
   productsRepo?: ProductsRepo
   marketplaceRepo?: MarketplaceRepo
+  reviewsRepo?: ReviewsRepo
   /** Latest market price. Default: read with `supabase`. Tests pass their own. */
   readPrice?: PriceReader
   /** Browser origins that may call the API (the Admin web). */
@@ -88,6 +91,8 @@ export function createApp(deps: {
     const market = { market: deps.marketplaceRepo, products: deps.productsRepo, readPrice }
     app.use(marketplaceRouter(deps.verifyToken, market))
   }
+
+  if (deps.shopsRepo && deps.reviewsRepo) app.use(reviewsRouter(deps.verifyToken, deps.shopsRepo, deps.reviewsRepo))
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 
