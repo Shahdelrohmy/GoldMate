@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AdminRepo } from './db/admin.js'
 import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
+import type { InvoicesRepo } from './db/invoices.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
 import type { ShopsRepo } from './db/shops.js'
 import type { VaultRepo } from './db/vault.js'
@@ -14,6 +15,7 @@ import { adminPricesRouter } from './routes/adminPrices.js'
 import { calculatorsRouter } from './routes/calculators.js'
 import { consentsRouter } from './routes/consents.js'
 import { healthRouter } from './routes/health.js'
+import { invoicesRouter } from './routes/invoices.js'
 import { meRouter } from './routes/me.js'
 import { priceCheckRouter } from './routes/priceCheck.js'
 import { pricesRouter } from './routes/prices.js'
@@ -33,6 +35,7 @@ export function createApp(deps: {
   priceRangesRepo?: PriceRangesRepo
   adminRepo?: AdminRepo
   shopsRepo?: ShopsRepo
+  invoicesRepo?: InvoicesRepo
   /** Browser origins that may call the API (the Admin web). */
   adminWebOrigins?: string[]
 }): Express {
@@ -52,6 +55,8 @@ export function createApp(deps: {
   if (deps.consentsRepo) app.use(consentsRouter(deps.verifyToken, deps.consentsRepo))
 
   if (deps.shopsRepo) app.use(shopsRouter(deps.verifyToken, deps.shopsRepo))
+
+  if (deps.shopsRepo && deps.invoicesRepo) app.use(invoicesRouter(deps.verifyToken, deps.shopsRepo, deps.invoicesRepo))
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 
