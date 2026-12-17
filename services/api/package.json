@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
     "check:rls": "tsx scripts/check-rls.ts",
+    "check:w4": "tsx scripts/check-w4.ts",
     "fetch-prices": "tsx scripts/fetch-prices.ts"
   },
   "type": "module",

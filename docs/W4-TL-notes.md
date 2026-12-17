@@ -30,5 +30,9 @@ done; wait
 ```
 Expected: one `201` and one `409 token_used`.
 
+## Quick check of everything above
+Fill the `CHECK_*` accounts in `services/api/.env`, run `npm run dev`, then in a second terminal `npm run check:w4`.
+It also covers step 3 (two scans at once).
+
 ## Waiting on others
 - T8 (marketplace security tests) needs the `/marketplace` endpoints (M-B1, B2).
