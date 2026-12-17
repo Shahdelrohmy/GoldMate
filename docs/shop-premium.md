@@ -26,6 +26,21 @@ Market: 24K = 600000, 21K = 525000, 18K = 450000.
 
 Half up: percent 2.5 on 100020 = 100020 x 1.025 = 102520.5, so 102521.
 
+## Catalog product price (F-21)
+
+`gold value = weight x (karat / 24) x market 24K gram price`, rounded half up, then:
+
+| type | product price |
+|---|---|
+| `per_piece` | gold value + value |
+| `per_gram` | gold value + value x real weight (not pure weight) |
+| `percent` | gold value x (1 + value / 100) |
+
+The price is computed on every read and never stored. It is `null` without a gold price or a shop premium.
+
+Example: 8 g coin, 21K, market 24K = 600000. Gold value = 8 x 21 / 24 x 600000 = 4200000.
+per_piece 10000 = 4210000; per_gram 5000 = 4240000; percent 2 = 4284000.
+
 ## Errors
 
 - `400 validation_failed`: wrong type, negative value, more than 2 decimals, or a fraction of a piaster for per_gram / per_piece.

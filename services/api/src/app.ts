@@ -6,6 +6,7 @@ import type { ConsentsRepo } from './db/consents.js'
 import type { InvoicesRepo } from './db/invoices.js'
 import type { OffersRepo } from './db/offers.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
+import type { ProductsRepo } from './db/products.js'
 import type { ShopsRepo } from './db/shops.js'
 import type { VaultRepo } from './db/vault.js'
 import type { ZakatRepo } from './db/zakat.js'
@@ -22,6 +23,7 @@ import { offersRouter } from './routes/offers.js'
 import { premiumRouter } from './routes/premium.js'
 import { priceCheckRouter } from './routes/priceCheck.js'
 import { pricesRouter } from './routes/prices.js'
+import { productsRouter } from './routes/products.js'
 import { shopsRouter } from './routes/shops.js'
 import { vaultRouter } from './routes/vault.js'
 import { zakatRouter } from './routes/zakat.js'
@@ -42,6 +44,7 @@ export function createApp(deps: {
   shopsRepo?: ShopsRepo
   invoicesRepo?: InvoicesRepo
   offersRepo?: OffersRepo
+  productsRepo?: ProductsRepo
   /** Latest market price. Default: read with `supabase`. Tests pass their own. */
   readPrice?: PriceReader
   /** Browser origins that may call the API (the Admin web). */
@@ -72,6 +75,10 @@ export function createApp(deps: {
   const readPrice = deps.readPrice ?? (supabase && (() => getLatestPriceSnapshot(supabase)))
   if (deps.shopsRepo && deps.offersRepo && readPrice) {
     app.use(premiumRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo, readPrice))
+  }
+
+  if (deps.shopsRepo && deps.offersRepo && deps.productsRepo && readPrice) {
+    app.use(productsRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo, deps.productsRepo, readPrice))
   }
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))

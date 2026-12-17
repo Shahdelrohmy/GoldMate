@@ -9,6 +9,7 @@ import { createInvoicesRepo } from './db/invoices.js'
 import { createAdminClient } from './db/supabase.js'
 import { createOffersRepo } from './db/offers.js'
 import { createPriceRangesRepo } from './db/priceRanges.js'
+import { createProductsRepo } from './db/products.js'
 import { createShopsRepo } from './db/shops.js'
 import { createVaultRepo } from './db/vault.js'
 import { createZakatRepo } from './db/zakat.js'
@@ -32,6 +33,7 @@ const app = createApp({
   shopsRepo: createShopsRepo(supabase),
   invoicesRepo: createInvoicesRepo(supabase),
   offersRepo: createOffersRepo(supabase),
+  productsRepo: createProductsRepo(supabase),
   adminWebOrigins: env.adminWebOrigins,
 })
 

@@ -1,6 +1,6 @@
 // Shop premium (F-19). Pure functions: no database, no HTTP, no clock. Money = integer piasters.
 // The shop premium is the shop's own margin. It is NOT the local market premium, which is already inside the market price.
-import { KARATS, type Karat } from './gold.js'
+import { goldValuePiasters, KARATS, type Karat } from './gold.js'
 import { isOfferRunning, type OfferWindow, type Premium } from './offers.js'
 
 export type GramPrices = Record<`${Karat}`, number>
@@ -34,4 +34,22 @@ export function shopGramPrices(market: GramPrices, premium: Premium): GramPrices
   const prices = { ...market }
   for (const karat of KARATS) prices[`${karat}`] = shopGramPricePiasters(market[`${karat}`], premium)
   return prices
+}
+
+/**
+ * Price of one catalog piece: live gold value + shop premium, whole piasters, half up.
+ * per_piece: + value. per_gram: + value x the real weight. percent: gold value x (1 + value / 100).
+ */
+export function productPricePiasters(weightG: number, karat: Karat, gram24Piasters: number, premium: Premium): number {
+  const gold = goldValuePiasters(weightG, karat, gram24Piasters)
+  let result = gold
+  if (premium.type === 'per_piece') result = Math.round(gold + premium.value)
+  // Weight has at most 3 decimals: whole milligrams keep the math exact.
+  if (premium.type === 'per_gram') result = gold + Math.round((premium.value * Math.round(weightG * 1000)) / 1000)
+  if (premium.type === 'percent') result = Math.round((gold * (10_000 + Math.round(premium.value * 100))) / 10_000)
+
+  if (!Number.isSafeInteger(result)) {
+    throw new RangeError('calculated product price is outside the safe integer range')
+  }
+  return result
 }
