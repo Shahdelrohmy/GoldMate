@@ -5,24 +5,14 @@ import { currentUser, requireAuth } from '../middleware/auth.js'
 import type { TokenVerifier } from '../services/auth.js'
 import { addRecord, deleteRecord, getRecord, getSummary, listRecords, updateRecord } from '../services/vault.js'
 import { createRecordSchema, updateRecordSchema } from '../services/vaultInput.js'
-import { refreshHawl } from '../services/zakat.js'
+import { refreshHawlAfterVaultChange } from '../services/zakat.js'
 
 // HTTP only. Express 5 sends rejected promises to the error handler.
 export function vaultRouter(verify: TokenVerifier, repo: VaultRepo, zakatRepo?: ZakatRepo): Router {
   const router = Router()
   const auth = requireAuth(verify)
 
-  // A change in the Vault can start or reset the hawl (F-14). The Vault change is already saved,
-  // so a failure here is only logged (no details, AGENTS.md) and never fails the request.
-  async function refreshZakat(userId: string): Promise<void> {
-    if (!zakatRepo) return
-
-    try {
-      await refreshHawl(repo, zakatRepo, userId)
-    } catch {
-      console.error('Could not refresh the zakat hawl after a Vault change')
-    }
-  }
+  const refreshZakat = (userId: string) => refreshHawlAfterVaultChange(repo, zakatRepo, userId)
 
   router.get('/vault/summary', auth, async (_req, res) => {
     res.json(await getSummary(repo, currentUser(res).id))

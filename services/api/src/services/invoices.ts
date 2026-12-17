@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import type { InvoicesRepo } from '../db/invoices.js'
 import type { ShopsRepo } from '../db/shops.js'
+import type { VaultRepo } from '../db/vault.js'
 import { hashInvoiceToken, newInvoiceToken, qrTtlMinutes } from '../domain/invoiceToken.js'
 import { AppError } from '../middleware/error.js'
 import { requireApprovedShop } from './approvedShop.js'
 
-// Issuing a digital invoice (F-20). Body rules: POST /shops/me/invoices in contracts/openapi.yaml.
+// Digital invoices: issuing (F-20) and redeeming the QR (F-10). Rules: contracts/openapi.yaml.
 
 export const QR_TTL_SETTING_KEY = 'qr_token_ttl_minutes'
 
@@ -57,4 +58,23 @@ export async function issueInvoice(
   const { id } = await invoices.insert(shop.id, { ...input, token_hash: hashInvoiceToken(token), expires_at: expiresAt })
 
   return { id, token, expires_at: expiresAt }
+}
+
+export const redeemSchema = z.object({
+  token: z.string('token is required').min(1, 'token is required').max(200, 'token is too long'),
+})
+
+/** Returns the new Gold Record. The token is looked up by its hash and is never logged. */
+export async function redeemInvoice(invoices: InvoicesRepo, vault: VaultRepo, userId: string, token: string) {
+  const result = await invoices.redeem(userId, hashInvoiceToken(token))
+
+  if (!('record_id' in result)) {
+    if (result.status === 'used') throw new AppError(409, 'token_used', 'This QR code was already used')
+    if (result.status === 'expired') throw new AppError(410, 'token_expired', 'This QR code has expired')
+    throw new AppError(404, 'not_found', 'This QR code is not known')
+  }
+
+  const record = await vault.find(userId, result.record_id)
+  if (!record) throw new Error('redeemed piece not found')
+  return record
 }

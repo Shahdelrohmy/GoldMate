@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import type { InvoiceFields, InvoicesRepo } from '../../src/db/invoices.js'
+import type { InvoiceFields, InvoicesRepo, RedeemResult } from '../../src/db/invoices.js'
 
 // In-memory InvoicesRepo. `products` maps a product id to the shop that owns it.
-export function fakeInvoicesRepo(options: { products?: Record<string, string> | undefined; ttl?: unknown } = {}) {
+export function fakeInvoicesRepo(options: { products?: Record<string, string> | undefined; ttl?: unknown; redeem?: (userId: string, tokenHash: string) => Promise<RedeemResult> } = {}) {
   const rows: Array<InvoiceFields & { id: string; tenantId: string }> = []
 
   const repo: InvoicesRepo = {
+    async redeem(userId, tokenHash) {
+      return options.redeem ? options.redeem(userId, tokenHash) : { status: 'not_found' }
+    },
     async ownsProduct(tenantId, productId) {
       return options.products?.[productId] === tenantId
     },

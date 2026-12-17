@@ -14,7 +14,11 @@ export type InvoiceFields = {
   expires_at: string
 }
 
+export type RedeemResult = { status: 'ok'; record_id: string } | { status: 'not_found' | 'used' | 'expired' }
+
 export type InvoicesRepo = {
+  /** Uses the token once and adds the piece to the user's Vault, in one transaction. */
+  redeem(userId: string, tokenHash: string): Promise<RedeemResult>
   /** true only when the product exists AND belongs to this shop. */
   ownsProduct(tenantId: string, productId: string): Promise<boolean>
   insert(tenantId: string, fields: InvoiceFields): Promise<{ id: string }>
@@ -28,6 +32,12 @@ function check(what: string, error: { message: string } | null): void {
 
 export function createInvoicesRepo(client: SupabaseClient): InvoicesRepo {
   return {
+    async redeem(userId, tokenHash) {
+      const { data, error } = await client.rpc('redeem_invoice', { p_user_id: userId, p_token_hash: tokenHash })
+      check('redeem invoice', error)
+      return data as RedeemResult
+    },
+
     async ownsProduct(tenantId, productId) {
       const { data, error } = await client
         .from('shop_products')

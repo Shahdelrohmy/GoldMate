@@ -140,3 +140,15 @@ export async function recordZakatPayment(
 
   return getZakatStatus(vaultRepo, zakatRepo, userId, now)
 }
+/**
+ * A change in the Vault can start or reset the hawl (F-14). The Vault change is already saved,
+ * so a failure here is only logged (no details, AGENTS.md) and never fails the request.
+ */
+export async function refreshHawlAfterVaultChange(vault: VaultRepo, zakat: ZakatRepo | undefined, userId: string): Promise<void> {
+  if (!zakat) return
+  try {
+    await refreshHawl(vault, zakat, userId)
+  } catch {
+    console.error('Could not refresh the zakat hawl after a Vault change')
+  }
+}

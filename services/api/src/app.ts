@@ -56,7 +56,7 @@ export function createApp(deps: {
 
   if (deps.shopsRepo) app.use(shopsRouter(deps.verifyToken, deps.shopsRepo))
 
-  if (deps.shopsRepo && deps.invoicesRepo) app.use(invoicesRouter(deps.verifyToken, deps.shopsRepo, deps.invoicesRepo))
+  if (deps.shopsRepo && deps.invoicesRepo) app.use(invoicesRouter(deps.verifyToken, deps.shopsRepo, deps.invoicesRepo, deps.vaultRepo, deps.zakatRepo))
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 
