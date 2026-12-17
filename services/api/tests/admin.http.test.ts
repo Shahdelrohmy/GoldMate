@@ -225,3 +225,18 @@ describe('CORS for the Admin web', () => {
     expect(res.headers['access-control-allow-origin']).toBeUndefined()
   })
 })
+
+describe('admin settings added in W4', () => {
+  it.each([
+    ['qr_token_ttl_minutes', 10, 61],
+    ['deal_threshold_pct', 10, 101],
+    ['label_tolerance_pct', 5, -1],
+    ['rating_prior_mean', 3.5, 0],
+    ['rating_prior_weight', 5, 1001],
+    ['low_star_weight', 2, 0.5],
+  ])('%s saves %s and refuses %s', async (key, good, bad) => {
+    const { repo } = fakeAdminRepo()
+    expect((await send(repo, 'put', `/admin/settings/${key}`, 'admin', { value: good })).status).toBe(200)
+    expect((await send(repo, 'put', `/admin/settings/${key}`, 'admin', { value: bad })).status).toBe(400)
+  })
+})

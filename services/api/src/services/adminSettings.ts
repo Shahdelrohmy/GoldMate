@@ -7,6 +7,16 @@ import { MAX_PREMIUM_PCT, PREMIUM_SETTING_KEY } from './marketPremium.js'
 import { SPREAD_SETTING_KEY } from './vault.js'
 import { NISAB_SETTING_KEY, RATE_SETTING_KEY } from './zakat.js'
 
+/** Keys of the marketplace and rating settings (W4). */
+export const DEAL_THRESHOLD_SETTING_KEY = 'deal_threshold_pct'
+export const LABEL_TOLERANCE_SETTING_KEY = 'label_tolerance_pct'
+export const RATING_PRIOR_MEAN_SETTING_KEY = 'rating_prior_mean'
+export const RATING_PRIOR_WEIGHT_SETTING_KEY = 'rating_prior_weight'
+export const LOW_STAR_WEIGHT_SETTING_KEY = 'low_star_weight'
+
+const between = (min: number, max: number) =>
+  z.number('value must be a number').min(min, `value must be at least ${min}`).max(max, `value must be at most ${max}`)
+
 // The settings the Admin may change. The rules are the same as where each value is read,
 // so a value saved here can never break the Vault, the prices or the zakat screen.
 const rules: Record<string, z.ZodType<number>> = {
@@ -15,6 +25,11 @@ const rules: Record<string, z.ZodType<number>> = {
   [NISAB_SETTING_KEY]: z.number('value must be a number').positive('value must be more than 0'),
   [RATE_SETTING_KEY]: z.number('value must be a number').positive('value must be more than 0').max(1, 'value is a fraction: 0.025 means 2.5%'),
   [QR_TTL_SETTING_KEY]: z.int('value must be a whole number of minutes').min(MIN_QR_TTL_MINUTES, `value must be at least ${MIN_QR_TTL_MINUTES}`).max(MAX_QR_TTL_MINUTES, `value must be at most ${MAX_QR_TTL_MINUTES}`),
+  [DEAL_THRESHOLD_SETTING_KEY]: between(0, 100),
+  [LABEL_TOLERANCE_SETTING_KEY]: between(0, 100),
+  [RATING_PRIOR_MEAN_SETTING_KEY]: between(1, 5),
+  [RATING_PRIOR_WEIGHT_SETTING_KEY]: between(0, 1000),
+  [LOW_STAR_WEIGHT_SETTING_KEY]: between(1, 10),
 }
 
 function ruleFor(key: string): z.ZodType<number> {
