@@ -89,15 +89,20 @@ export async function replyToReview(
   return toReview(updated, userId)
 }
 
+/** 404 for a malformed id too: the database would answer it with an error (500). */
+async function approvedShopOr404(reviews: ReviewsRepo, shopId: string) {
+  const shop = z.guid().safeParse(shopId).success ? await reviews.findApprovedShop(shopId) : null
+  if (!shop) throw new AppError(404, 'not_found', 'Shop not found')
+  return shop
+}
+
 /** Public reviews and calculated rating for an approved marketplace shop. */
 export async function listMarketplaceReviews(
   reviews: ReviewsRepo,
   shopId: string,
   userId: string,
 ) {
-  const shop = await reviews.findApprovedShop(shopId)
-
-  if (!shop) throw new AppError(404, 'not_found', 'Shop not found')
+  const shop = await approvedShopOr404(reviews, shopId)
 
   const [rows, settings] = await Promise.all([
     reviews.list(shop.id),
@@ -117,9 +122,7 @@ export async function getMyReview(
   shopId: string,
   userId: string,
 ) {
-  const shop = await reviews.findApprovedShop(shopId)
-
-  if (!shop) throw new AppError(404, 'not_found', 'Shop not found')
+  const shop = await approvedShopOr404(reviews, shopId)
 
   const review = await reviews.findByUser(shop.id, userId)
 
@@ -135,9 +138,7 @@ export async function saveMyReview(
   userId: string,
   input: ReviewInput,
 ) {
-  const shop = await reviews.findApprovedShop(shopId)
-
-  if (!shop) throw new AppError(404, 'not_found', 'Shop not found')
+  const shop = await approvedShopOr404(reviews, shopId)
 
   if (shop.owner_id === userId) {
     throw new AppError(403, 'forbidden', 'A shop owner cannot review their own shop')
