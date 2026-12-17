@@ -4,6 +4,7 @@ import type { AdminRepo } from './db/admin.js'
 import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
 import type { InvoicesRepo } from './db/invoices.js'
+import type { MarketplaceRepo } from './db/marketplace.js'
 import type { OffersRepo } from './db/offers.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
 import type { ProductsRepo } from './db/products.js'
@@ -18,6 +19,7 @@ import { calculatorsRouter } from './routes/calculators.js'
 import { consentsRouter } from './routes/consents.js'
 import { healthRouter } from './routes/health.js'
 import { invoicesRouter } from './routes/invoices.js'
+import { marketplaceRouter } from './routes/marketplace.js'
 import { meRouter } from './routes/me.js'
 import { offersRouter } from './routes/offers.js'
 import { premiumRouter } from './routes/premium.js'
@@ -45,6 +47,7 @@ export function createApp(deps: {
   invoicesRepo?: InvoicesRepo
   offersRepo?: OffersRepo
   productsRepo?: ProductsRepo
+  marketplaceRepo?: MarketplaceRepo
   /** Latest market price. Default: read with `supabase`. Tests pass their own. */
   readPrice?: PriceReader
   /** Browser origins that may call the API (the Admin web). */
@@ -79,6 +82,11 @@ export function createApp(deps: {
 
   if (deps.shopsRepo && deps.offersRepo && deps.productsRepo && readPrice) {
     app.use(productsRouter(deps.verifyToken, deps.shopsRepo, deps.offersRepo, deps.productsRepo, readPrice))
+  }
+
+  if (deps.marketplaceRepo && deps.productsRepo && readPrice) {
+    const market = { market: deps.marketplaceRepo, products: deps.productsRepo, readPrice }
+    app.use(marketplaceRouter(deps.verifyToken, market))
   }
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
