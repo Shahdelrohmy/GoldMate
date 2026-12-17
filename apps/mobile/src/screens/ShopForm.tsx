@@ -4,6 +4,7 @@ import { Button, Card, Icon, Input, Text } from '../components'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { Shop, ShopFormInput } from '../types'
+import { getCurrentLocation, type Coords } from '../features/location/getCurrentLocation'
 import { normalizeDigits } from '../utils/validate-piece'
 import { validateShop, type ShopFormErrors } from '../utils/validate-shop'
 
@@ -24,7 +25,21 @@ export function ShopForm({ existing, onPickLicense, onSubmit }: ShopFormProps) {
   const [errors, setErrors] = useState<ShopFormErrors>({})
   const [submitting, setSubmitting] = useState(false)
   const [failed, setFailed] = useState(false)
+  // M-4: the shop's own position. Sent with the form; nothing is sent when the shop skips it.
+  const [coords, setCoords] = useState<Coords | null>(existing?.latitude != null && existing?.longitude != null ? { latitude: existing.latitude, longitude: existing.longitude } : null)
+  const [locating, setLocating] = useState(false)
+  const [locationError, setLocationError] = useState<'denied' | 'failed' | null>(null)
   const err = (key?: string) => (key ? t(key) : undefined)
+
+  async function useMyLocation() {
+    if (locating) return
+    setLocating(true)
+    setLocationError(null)
+    const result = await getCurrentLocation()
+    if (result.ok) setCoords(result.coords)
+    else setLocationError(result.reason)
+    setLocating(false)
+  }
 
   async function submit() {
     if (submitting) return
@@ -34,7 +49,7 @@ export function ShopForm({ existing, onPickLicense, onSubmit }: ShopFormProps) {
     setSubmitting(true)
     setFailed(false)
     try {
-      await onSubmit({ name: name.trim(), address: address.trim(), phone: normalizeDigits(phone), licenseDataUrl: license ?? undefined })
+      await onSubmit({ name: name.trim(), address: address.trim(), phone: normalizeDigits(phone), licenseDataUrl: license ?? undefined, ...(coords ?? {}) })
     } catch {
       setFailed(true)
     } finally {
@@ -48,6 +63,13 @@ export function ShopForm({ existing, onPickLicense, onSubmit }: ShopFormProps) {
         <Input label={t('shopName')} placeholder={t('shopPlaceholder')} value={name} onChangeText={setName} maxLength={120} error={err(errors.name)} />
         <Input label={t('shopAddress')} value={address} onChangeText={setAddress} maxLength={300} error={err(errors.address)} />
         <Input label={t('shopPhone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" forceLTR maxLength={20} error={err(errors.phone)} />
+      </View>
+
+      <View style={{ gap: spacing[2] }}>
+        <Button title={coords ? t('shopLocationChange') : t('shopUseLocation')} variant="outline" fullWidth loading={locating} onPress={useMyLocation} />
+        <Text variant="caption" tone={locationError ? 'loss' : coords ? 'profit' : 'muted'} accessibilityRole={locationError ? 'alert' : undefined}>
+          {locationError === 'denied' ? t('shopLocationDenied') : locationError === 'failed' ? t('shopLocationFailed') : coords ? t('shopLocationSaved') : t('shopLocationHint')}
+        </Text>
       </View>
 
       <Pressable

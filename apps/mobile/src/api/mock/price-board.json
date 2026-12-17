@@ -1,0 +1,7 @@
+{
+  "fetched_at": "2026-11-28T08:42:00Z",
+  "premium": { "type": "per_gram", "value": 5000 },
+  "gram_price_piasters": { "24": 533100, "21": 466500, "18": 399900 },
+  "shop_gram_price_piasters": { "24": 538100, "21": 471500, "18": 404900 },
+  "is_estimate": true
+}
