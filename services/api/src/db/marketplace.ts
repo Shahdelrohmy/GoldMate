@@ -23,12 +23,15 @@ export type MarketplaceRepo = {
   offers(shopIds: string[]): Promise<Map<string, OfferRow>>
   /** The product with its shop id, whatever the shop status is: the service checks it. */
   findProduct(id: string): Promise<(ProductRow & { tenant_id: string }) | null>
+  /** Review stars of these shops, keyed by shop id. Stars only: no user ids and no comments. */
+  ratings(shopIds: string[]): Promise<Map<string, number[]>>
   readSetting(key: string): Promise<unknown>
 }
 
 const SHOP_COLUMNS = 'id, name, address, phone, latitude, longitude, premium_type, premium_value'
 // Supabase returns at most 1000 rows per request: far above the number of shops of this project.
 const MAX_SHOPS = 1000
+const RATINGS_PAGE = 1000
 
 function check(what: string, error: { message: string } | null): void {
   if (error) throw new Error(`${what}: ${error.message}`)
@@ -62,6 +65,28 @@ export function createMarketplaceRepo(client: SupabaseClient): MarketplaceRepo {
           { ...offer, premium_value: Number(offer.premium_value) },
         ]),
       )
+    },
+
+    /** Read page by page: Supabase returns at most 1000 rows per request. */
+    async ratings(shopIds) {
+      const result = new Map<string, number[]>()
+      if (shopIds.length === 0) return result
+      for (let start = 0; ; start += RATINGS_PAGE) {
+        const { data, error } = await client
+          .from('shop_reviews')
+          .select('id, tenant_id, rating')
+          .in('tenant_id', shopIds)
+          .order('id')
+          .range(start, start + RATINGS_PAGE - 1)
+        check('list marketplace ratings', error)
+        const rows = (data ?? []) as { tenant_id: string; rating: number }[]
+        for (const row of rows) {
+          const stars = result.get(row.tenant_id) ?? []
+          stars.push(Number(row.rating))
+          result.set(row.tenant_id, stars)
+        }
+        if (rows.length < RATINGS_PAGE) return result
+      }
     },
 
     async findProduct(id) {

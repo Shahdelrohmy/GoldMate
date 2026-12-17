@@ -53,6 +53,14 @@ export type SortableShop = {
   price_for_weight_piasters: number | null
   is_strong_deal: boolean
   active_offer: object | null
+  rating: number | null
+  reviews_count: number
+}
+
+/** Bigger first, null last. */
+function byNumberDesc(a: number | null, b: number | null): number {
+  if (a === null || b === null) return Number(a === null) - Number(b === null)
+  return b - a
 }
 
 /** Smaller first, null last. */
@@ -63,7 +71,8 @@ function byNumber(a: number | null, b: number | null): number {
 
 /**
  * Sorted copy. Ties go to the nearest shop, then the name.
- * rating and popular have no reviews to use yet (R2), so they sort like nearest.
+ * rating: higher rating first, unrated shops last.
+ * popular: more reviews first, then higher rating.
  */
 export function sortShops<T extends SortableShop>(shops: readonly T[], sort: SortKey): T[] {
   const dealRank = (s: T) => (s.is_strong_deal ? 0 : s.active_offer ? 1 : 2)
@@ -71,6 +80,8 @@ export function sortShops<T extends SortableShop>(shops: readonly T[], sort: Sor
     if (sort === 'lowest_premium') return byNumber(a.premium?.value ?? null, b.premium?.value ?? null)
     if (sort === 'price_for_weight') return byNumber(a.price_for_weight_piasters, b.price_for_weight_piasters)
     if (sort === 'deals') return dealRank(a) - dealRank(b)
+    if (sort === 'rating') return byNumberDesc(a.rating, b.rating)
+    if (sort === 'popular') return b.reviews_count - a.reviews_count || byNumberDesc(a.rating, b.rating)
     return 0
   }
   return [...shops].sort(

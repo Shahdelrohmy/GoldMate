@@ -33,6 +33,7 @@ function setup(options: { shops?: PublicShopRow[]; offers?: [string, OfferRow][]
     marketplaceRepo: {
       approvedShops: async () => options.shops ?? SHOPS,
       offers: async () => new Map(options.offers ?? []),
+      ratings: async () => new Map(),
       findProduct: async (wanted) => (wanted === PRODUCT ? { ...product, tenant_id: id(1) } : null),
       readSetting: async (key) => (key === 'deal_threshold_pct' ? 10 : 5),
     },

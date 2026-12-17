@@ -3,10 +3,12 @@ import type { MarketplaceRepo, PublicShopRow } from '../db/marketplace.js'
 import type { ProductRow, ProductsRepo } from '../db/products.js'
 import { comparePremium, distanceKm, sortShops, type Location } from '../domain/marketplace.js'
 import { isOfferRunning, type Premium } from '../domain/offers.js'
+import { bayesianRating } from '../domain/rating.js'
 import { effectivePremium, productPricePiasters, shopGramPrices } from '../domain/premium.js'
 import { AppError } from '../middleware/error.js'
 import type { LocationQuery, ShopsQuery } from './marketplaceInput.js'
 import type { PriceReader } from './premium.js'
+import { readRatingSettings } from './reviews.js'
 
 // Marketplace (F-24). Rules: /marketplace in contracts/openapi.yaml and docs/marketplace.md.
 
@@ -47,6 +49,8 @@ async function loadShops(deps: MarketplaceDeps, wanted: Wanted, now: Date) {
   const tolerancePct = await percentSetting(deps.market, 'label_tolerance_pct')
   const dealPct = await percentSetting(deps.market, 'deal_threshold_pct')
   const price = await priceOrNull(deps.readPrice)
+  const ratings = await deps.market.ratings(rows.map((r) => r.id))
+  const ratingSettings = await readRatingSettings(deps.market)
 
   const withPremium = rows.map((row) => {
     const base = basePremium(row)
@@ -61,6 +65,7 @@ async function loadShops(deps: MarketplaceDeps, wanted: Wanted, now: Date) {
       ? comparePremium(premium.value, sameType, tolerancePct, dealPct)
       : { label: 'not_enough_data' as const, isStrongDeal: false }
     const { latitude, longitude } = row
+    const stars = ratings.get(row.id) ?? []
 
     return {
       id: row.id,
@@ -77,9 +82,8 @@ async function loadShops(deps: MarketplaceDeps, wanted: Wanted, now: Date) {
       comparison: { label: comparison.label, based_on_shops: sameType.length },
       is_strong_deal: comparison.isStrongDeal,
       active_offer: activeOffer,
-      // Reviews come with R2.
-      rating: null,
-      reviews_count: 0,
+      rating: bayesianRating(stars, ratingSettings),
+      reviews_count: stars.length,
       price_for_weight_piasters:
         wanted.piece && premium && price
           ? productPricePiasters(wanted.piece.weightG, wanted.piece.karat, price.gram_price_piasters['24'], premium)

@@ -31,7 +31,7 @@ function settingNumber(value: unknown, key: string, fallback: number): number {
   return parsed
 }
 
-async function readRatingSettings(reviews: ReviewsRepo): Promise<RatingSettings> {
+export async function readRatingSettings(reviews: Pick<ReviewsRepo, 'readSetting'>): Promise<RatingSettings> {
   const [mean, weight, lowStarWeight] = await Promise.all([
     reviews.readSetting('rating_prior_mean'),
     reviews.readSetting('rating_prior_weight'),
