@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AdminRepo } from './db/admin.js'
 import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
+import type { DashboardRepo } from './db/dashboard.js'
 import type { InvoicesRepo } from './db/invoices.js'
 import type { MarketplaceRepo } from './db/marketplace.js'
 import type { OffersRepo } from './db/offers.js'
@@ -18,6 +19,7 @@ import { adminRouter } from './routes/admin.js'
 import { adminPricesRouter } from './routes/adminPrices.js'
 import { calculatorsRouter } from './routes/calculators.js'
 import { consentsRouter } from './routes/consents.js'
+import { dashboardRouter } from './routes/dashboard.js'
 import { healthRouter } from './routes/health.js'
 import { invoicesRouter } from './routes/invoices.js'
 import { marketplaceRouter } from './routes/marketplace.js'
@@ -51,6 +53,7 @@ export function createApp(deps: {
   productsRepo?: ProductsRepo
   marketplaceRepo?: MarketplaceRepo
   reviewsRepo?: ReviewsRepo
+  dashboardRepo?: DashboardRepo
   /** Latest market price. Default: read with `supabase`. Tests pass their own. */
   readPrice?: PriceReader
   /** Browser origins that may call the API (the Admin web). */
@@ -93,6 +96,18 @@ export function createApp(deps: {
   }
 
   if (deps.shopsRepo && deps.reviewsRepo) app.use(reviewsRouter(deps.verifyToken, deps.shopsRepo, deps.reviewsRepo))
+
+  if (deps.shopsRepo && deps.dashboardRepo && deps.productsRepo && deps.offersRepo && deps.reviewsRepo) {
+    app.use(
+      dashboardRouter(deps.verifyToken, {
+        shops: deps.shopsRepo,
+        dashboard: deps.dashboardRepo,
+        products: deps.productsRepo,
+        offers: deps.offersRepo,
+        reviews: deps.reviewsRepo,
+      }),
+    )
+  }
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
 
