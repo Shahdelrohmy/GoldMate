@@ -1,6 +1,6 @@
 import 'dotenv/config'
 
-// End-to-end check of the TL Week-4 work against a RUNNING API and a real Supabase project.
+// End-to-end check of the Week-4 work (TL and B2) against a RUNNING API and a real Supabase project.
 // Use TEST accounts only: it writes a test shop, invoices and offers. Run: npm run check:w4
 
 const env = (name: string): string => {
@@ -28,6 +28,11 @@ function expect(name: string, answer: Answer, status: number): void {
   const ok = answer.status === status
   if (!ok) failed++
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `: expected ${status}, got ${answer.status} ${JSON.stringify(answer.body)}`}`)
+}
+
+function holds(name: string, ok: boolean, got: unknown): void {
+  if (!ok) failed++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `: got ${JSON.stringify(got)}`}`)
 }
 
 async function signIn(who: 'SHOP' | 'CUSTOMER' | 'ADMIN'): Promise<string> {
@@ -96,22 +101,59 @@ async function main(): Promise<void> {
   expect('a bad value is refused', await call(admin, 'PUT', '/admin/settings/low_star_weight', { value: 0 }), 400)
   expect('the rating settings are readable', await call(admin, 'GET', '/admin/settings/rating_prior_mean'), 200)
 
-  console.log('\n-- offers (T9)')
-  const premium = mine.body.premium
-  if (!premium) {
-    console.log('SKIPPED: the test shop has no premium yet (the endpoint is B2 work). Run this once in the Supabase SQL editor:')
-    console.log(`  update public.shops set premium_type = 'per_gram', premium_value = 5000 where id = '${mine.body.id}';`)
-    failed++
-    return
-  }
+  const id = mine.body.id as string
+
+  console.log('\n-- premium, price board, catalog (B1, B2)')
+  expect('set the premium (50 EGP per gram)', await call(shop, 'PUT', '/shops/me/premium', { type: 'per_gram', value: 5000 }), 200)
   for (const old of (await call(shop, 'GET', '/shops/me/offers')).body) await call(shop, 'DELETE', `/shops/me/offers/${old.id}`)
-  const offer = { title: 'Test offer', premium_value: Math.floor(premium.value * 50) / 100, ends_at: new Date(Date.now() + 3_600_000).toISOString() }
-  expect('not lower than the premium: refused', await call(shop, 'POST', '/shops/me/offers', { ...offer, premium_value: premium.value }), 400)
+  const board = await call(shop, 'GET', '/shops/me/price-board')
+  expect('price board (404 means no gold price: run npm run fetch-prices)', board, 200)
+  const product = await call(shop, 'POST', '/shops/me/products', { name: 'TEST coin', piece_type: 'coin', karat: 21, weight_g: 8 })
+  expect('add a product', product, 201)
+  holds('the product has a live price', product.body?.price_piasters > 0, product.body)
+  expect('edit the product', await call(shop, 'PATCH', `/shops/me/products/${product.body?.id}`, { name: 'TEST coin 2' }), 200)
+  expect('a customer cannot add a product', await call(customer, 'POST', '/shops/me/products', {}), 403)
+
+  console.log('\n-- offers (T9)')
+  const offer = { title: 'Test offer', premium_value: 2500, ends_at: new Date(Date.now() + 3_600_000).toISOString() }
+  expect('not lower than the premium: refused', await call(shop, 'POST', '/shops/me/offers', { ...offer, premium_value: 5000 }), 400)
   const created = await call(shop, 'POST', '/shops/me/offers', offer)
   expect('start an offer', created, 201)
   expect('a second running offer is refused', await call(shop, 'POST', '/shops/me/offers', offer), 409)
   expect('a customer cannot see the offers', await call(customer, 'GET', '/shops/me/offers'), 403)
-  expect('end the offer', await call(shop, 'DELETE', `/shops/me/offers/${created.body.id}`), 204)
+
+  console.log('\n-- marketplace (M-B1, B7)')
+  const sorts = ['nearest', 'lowest_premium&premium_type=per_gram', 'price_for_weight&karat=21&weight_g=8', 'deals', 'rating', 'popular']
+  for (const sort of sorts) {
+    expect(`sort=${sort.split('&')[0]}`, await call(customer, 'GET', `/marketplace/shops?sort=${sort}&lat=30.04&lng=31.23`), 200)
+  }
+  const listed = (await call(customer, 'GET', '/marketplace/shops')).body.find((s: any) => s.id === id)
+  holds('the test shop is listed with the offer premium', listed?.premium?.value === 2500, listed)
+  holds(
+    'no private fields',
+    listed !== undefined && ['license_path', 'owner_id', 'rejection_reason'].every((key) => !(key in listed)),
+    listed,
+  )
+  expect('deals', await call(customer, 'GET', '/marketplace/deals'), 200)
+  expect('shop page', await call(customer, 'GET', `/marketplace/shops/${id}`), 200)
+  expect('shop products', await call(customer, 'GET', `/marketplace/shops/${id}/products`), 200)
+  expect('one product', await call(customer, 'GET', `/marketplace/products/${product.body?.id}`), 200)
+
+  console.log('\n-- reviews (R2)')
+  const review = { rating: 4, comment: 'Test review' }
+  const path = `/marketplace/shops/${id}/reviews`
+  const saved = await call(customer, 'PUT', `${path}/me`, review)
+  expect('a customer who scanned can review', saved, 200)
+  expect('the shop cannot review itself', await call(shop, 'PUT', `${path}/me`, review), 403)
+  expect('the shop replies', await call(shop, 'PUT', `/shops/me/reviews/${saved.body?.id}/reply`, { reply: 'Thanks' }), 200)
+  const all = await call(customer, 'GET', path)
+  expect('the reviews are public', all, 200)
+  holds('the rating is calculated, without user ids', all.body?.rating > 0 && !JSON.stringify(all.body).includes('user_id'), all.body)
+  expect('a bad shop id', await call(customer, 'GET', '/marketplace/shops/abc/reviews'), 404)
+
+  console.log('\n-- clean up')
+  expect('end the offer', await call(shop, 'DELETE', `/shops/me/offers/${created.body?.id}`), 204)
+  expect('delete the product', await call(shop, 'DELETE', `/shops/me/products/${product.body?.id}`), 204)
 }
 
 main()

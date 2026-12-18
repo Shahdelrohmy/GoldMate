@@ -5,6 +5,7 @@ import { saveGoldPrice } from './db/goldPrices.js'
 import { createAdminRepo } from './db/admin.js'
 import { createAccountRepo } from './db/account.js'
 import { createConsentsRepo } from './db/consents.js'
+import { createDashboardRepo } from './db/dashboard.js'
 import { createInvoicesRepo } from './db/invoices.js'
 import { createMarketplaceRepo } from './db/marketplace.js'
 import { createAdminClient } from './db/supabase.js'
@@ -38,6 +39,7 @@ const app = createApp({
   productsRepo: createProductsRepo(supabase),
   marketplaceRepo: createMarketplaceRepo(supabase),
   reviewsRepo: createReviewsRepo(supabase),
+  dashboardRepo: createDashboardRepo(supabase),
   adminWebOrigins: env.adminWebOrigins,
 })
 
