@@ -20,5 +20,5 @@ export default function VaultRoute() {
       refresh()
     }, []), // eslint-disable-line react-hooks/exhaustive-deps
   )
-  return <VaultScreen status={status} summary={data?.summary} pieces={data?.pieces ?? []} onAdd={() => router.push('/add-piece')} onOpenPiece={(id) => router.push({ pathname: '/piece/[id]', params: { id } })} onRetry={retry} />
+  return <VaultScreen status={status} summary={data?.summary} pieces={data?.pieces ?? []} onAdd={() => router.push('/add-piece')} onScan={() => router.push('/scan-invoice')} onOpenPiece={(id) => router.push({ pathname: '/piece/[id]', params: { id } })} onRetry={retry} />
 }

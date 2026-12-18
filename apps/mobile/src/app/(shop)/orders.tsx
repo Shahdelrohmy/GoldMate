@@ -1,5 +1,5 @@
-import { ShopPlaceholderScreen } from '../../screens/ShopPlaceholderScreen'
+import { OrdersScreen } from '../../screens'
 
 export default function OrdersRoute() {
-  return <ShopPlaceholderScreen titleKey="shopTabOrders" />
+  return <OrdersScreen />
 }

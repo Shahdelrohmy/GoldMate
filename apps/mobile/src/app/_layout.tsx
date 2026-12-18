@@ -48,6 +48,7 @@ function Routes() {
       <Stack.Protected guard={done && signedIn && approved}>
         <Stack.Screen name="(shop)" />
         <Stack.Screen name="account-settings" />
+        <Stack.Screen name="product-form" />
       </Stack.Protected>
       <Stack.Protected guard={done && signedIn && !approved}>
         <Stack.Screen name="(tabs)" />
@@ -55,6 +56,9 @@ function Routes() {
       <Stack.Protected guard={done && signedIn}>
         <Stack.Screen name="add-piece" />
         <Stack.Screen name="piece/[id]" />
+        <Stack.Screen name="scan-invoice" />
+        <Stack.Screen name="marketplace/shop/[id]" />
+        <Stack.Screen name="marketplace/product/[id]" />
         <Stack.Screen name="making-charges" />
         <Stack.Screen name="buy-sell" />
         <Stack.Screen name="break-even" />

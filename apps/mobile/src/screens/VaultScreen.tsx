@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { Badge, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
+import { Badge, Button, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { PieceSource, VaultPiece, VaultSummary, ViewStatus } from '../types'
@@ -10,13 +10,15 @@ type VaultScreenProps = {
   summary?: VaultSummary
   pieces: VaultPiece[]
   onAdd: () => void
+  /** F-10: opens the shop-QR scanner. */
+  onScan: () => void
   onOpenPiece: (id: string) => void
   onRetry?: () => void
 }
 
 type Metric = { label: string; value: string; hint?: string; tone?: 'default' | 'profit' | 'loss' }
 
-export function VaultScreen({ status, summary, pieces, onAdd, onOpenPiece, onRetry }: VaultScreenProps) {
+export function VaultScreen({ status, summary, pieces, onAdd, onScan, onOpenPiece, onRetry }: VaultScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius, layout, shadows } = useTheme()
   const money = (value: number) => t('money', { value: formatNumber(value, language) })
@@ -66,6 +68,7 @@ export function VaultScreen({ status, summary, pieces, onAdd, onOpenPiece, onRet
       }
     >
       <ScreenHeader title={t('myVault')} actions={<UtilityActions />} />
+      <Button title={t('vaultScan')} variant="outline" fullWidth icon={<Icon name="camera" size={18} color={colors.text} />} onPress={onScan} style={{ marginBottom: spacing[4] }} />
 
       {status === 'loading' || status === 'error' ? (
         <StatePanel

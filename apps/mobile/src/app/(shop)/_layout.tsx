@@ -10,7 +10,7 @@ const tabs: { name: string; titleKey: string; icon: IconName }[] = [
   { name: 'catalog', titleKey: 'shopTabCatalog', icon: 'jewelry' },
   { name: 'invoices', titleKey: 'shopTabInvoices', icon: 'camera' },
   { name: 'orders', titleKey: 'shopTabOrders', icon: 'vault' },
-  { name: 'shop-account', titleKey: 'shopTabProfile', icon: 'user' },
+  { name: 'shop-account', titleKey: 'shopTabMine', icon: 'user' },
 ]
 
 export default function ShopTabsLayout() {

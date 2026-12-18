@@ -168,6 +168,7 @@ export async function getInvoiceUrl(path: string): Promise<string | null> {
 
 export * from './consents'
 export * from './shops'
+export * from './marketplace'
 
 // ---------- Zakat (F-14) ----------
 // In mock mode the zakat screen can show both states (the Settings/dev switch is not needed any more).
