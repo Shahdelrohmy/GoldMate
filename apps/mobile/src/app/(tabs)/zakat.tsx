@@ -2,12 +2,15 @@ import { getZakatStatus, recordZakatPayment } from '../../api'
 import { errorReason } from '../../api/error-reason'
 import { Screen, ScreenHeader, StatePanel, UtilityActions } from '../../components'
 import { useAsyncData } from '../../hooks/use-async-data'
+import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus'
 import { useLanguage } from '../../i18n'
 import { ZakatScreen } from '../../screens'
 
 export default function ZakatRoute() {
   const { language, t } = useLanguage()
   const { data, status, error, retry, refresh } = useAsyncData(() => getZakatStatus(language), [language])
+  // Coming back from the Vault (after adding a piece) reloads the zakat quietly.
+  useRefreshOnFocus(refresh)
 
   // Never a blank screen: show loading, or the error with its REASON and a retry button.
   // The reason + technical code ("404 price_unavailable") is what to look for in the API terminal.
