@@ -39,7 +39,6 @@ export default function ShopsRoute() {
       if (result.ok) setCoords({ lat: result.coords.latitude, lng: result.coords.longitude })
       else setLocationNote(result.reason)
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const query = { sort, premiumType, karat: Number(karat) as 24 | 21 | 18, weightG }

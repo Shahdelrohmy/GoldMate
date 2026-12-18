@@ -171,3 +171,6 @@ export function useThemeContext(): ThemeContextValue {
 export function useTheme(): Theme {
   return useThemeContext().theme
 }
+
+/** A QR code must be dark on light in BOTH themes, or scanners fail. Not part of the light/dark palettes on purpose. */
+export const qrColors = { background: '#FFFFFF', foreground: '#000000' } as const

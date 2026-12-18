@@ -67,5 +67,19 @@
   "rvErrReply": "اكتب رد (لحد 1000 حرف)",
   "rvReplyFailed": "ماقدرناش نحفظ الرد. جرّب تاني.",
   "rvNoComment": "(نجوم بس، بدون تعليق)",
-  "rvSummary": "التقييم"
+  "rvSummary": "التقييم",
+  "invTitle": "فاتورة جديدة",
+  "invIntro": "اكتب تفاصيل البيعة. العميل بيعمل Scan للـ QR والقطعة بتروح الخزنة بتاعته بعلامة Shop-Verified. دي مش فاتورة ضريبية.",
+  "invFromCatalog": "من منتجاتي (اختياري)",
+  "invPickHint": "اضغط على منتج علشان يملّى النوع والعيار والوزن.",
+  "invPrice": "السعر الإجمالي (جنيه)",
+  "invMaking": "المصنعية (جنيه، اختياري)",
+  "invCreate": "إنشاء QR",
+  "invCreateFailed": "ماقدرناش ننشئ الفاتورة. جرّب تاني.",
+  "invQrTitle": "اطلب من العميل يعمل Scan",
+  "invQrNote": "QR لمرة واحدة. بيشتغل لعميل واحد بس.",
+  "invExpires": "صالح لحد {{time}}",
+  "invNew": "فاتورة جديدة",
+  "invQrLabel": "رمز QR الفاتورة",
+  "invSummary": "{{type}} · {{karat}} · {{weight}} · {{price}}"
 }

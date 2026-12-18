@@ -49,6 +49,8 @@ function Routes() {
         <Stack.Screen name="(shop)" />
         <Stack.Screen name="account-settings" />
         <Stack.Screen name="product-form" />
+        <Stack.Screen name="shop-offers" />
+        <Stack.Screen name="shop-reviews" />
       </Stack.Protected>
       <Stack.Protected guard={done && signedIn && !approved}>
         <Stack.Screen name="(tabs)" />

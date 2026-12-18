@@ -67,5 +67,19 @@
   "rvErrReply": "Write a reply (up to 1000 characters)",
   "rvReplyFailed": "The reply could not be saved. Try again.",
   "rvNoComment": "(Stars only, no comment)",
-  "rvSummary": "Rating"
+  "rvSummary": "Rating",
+  "invTitle": "New invoice",
+  "invIntro": "Fill the sale details. The customer scans the QR and the piece goes to their Vault as Shop-Verified. This is not a tax invoice.",
+  "invFromCatalog": "From my products (optional)",
+  "invPickHint": "Tap a product to fill the type, karat and weight.",
+  "invPrice": "Total price (EGP)",
+  "invMaking": "Making charge (EGP, optional)",
+  "invCreate": "Create QR",
+  "invCreateFailed": "The invoice could not be created. Try again.",
+  "invQrTitle": "Ask the customer to scan",
+  "invQrNote": "One-time QR. It works for one customer only.",
+  "invExpires": "Valid until {{time}}",
+  "invNew": "New invoice",
+  "invQrLabel": "Invoice QR code",
+  "invSummary": "{{type}} · {{karat}} · {{weight}} · {{price}}"
 }
