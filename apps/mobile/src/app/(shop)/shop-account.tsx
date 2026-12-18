@@ -26,6 +26,8 @@ export default function ShopAccountRoute() {
       onOpenCatalog={() => router.push('/catalog')}
       onOpenShopDetails={() => router.push('/shop')}
       onOpenSettings={() => router.push('/account-settings')}
+      onOpenOffers={shop?.status === 'approved' ? () => router.push('/shop-offers') : undefined}
+      onOpenReviews={shop?.status === 'approved' ? () => router.push('/shop-reviews') : undefined}
       premiumSection={
         shop?.status === 'approved' ? <PremiumForm current={shop.premium} onSave={async (premium) => setShop(await setShopPremium(ownerKey, premium))} /> : null
       }
