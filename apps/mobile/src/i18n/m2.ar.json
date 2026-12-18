@@ -81,5 +81,8 @@
   "invExpires": "صالح لحد {{time}}",
   "invNew": "فاتورة جديدة",
   "invQrLabel": "رمز QR الفاتورة",
-  "invSummary": "{{type}} · {{karat}} · {{weight}} · {{price}}"
+  "invSummary": "{{type}} · {{karat}} · {{weight}} · {{price}}",
+  "invCountdown": "ينتهي بعد {{time}}",
+  "invExpiredTitle": "انتهت صلاحية الـ QR",
+  "invExpiredBody": "مش هينفع يتعمل له Scan تاني. اعمل فاتورة جديدة للعميل."
 }

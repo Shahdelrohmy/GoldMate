@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import { Button, Card, Input, OptionChips, Screen, ScreenHeader, Text, UtilityActions } from '../components'
@@ -9,7 +9,19 @@ import { useLanguage } from '../i18n'
 import { qrColors, useTheme } from '../theme'
 import type { Karat, PieceType } from '../types'
 import { formatNumber } from '../utils/format'
-import { localToday, toDisplayDate, toNumber, validatePiece } from '../utils/validate-piece'
+import { localizeDigits, localToday, toDisplayDate, toNumber, validatePiece } from '../utils/validate-piece'
+
+/** Seconds left until the token expires, ticking once a second. Display only: the server decides if a token is still valid. */
+function useSecondsLeft(expiresAt: string | null): number | null {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!expiresAt) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [expiresAt])
+  if (!expiresAt) return null
+  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now) / 1000))
+}
 
 type ShopInvoiceScreenProps = {
   products: ShopProduct[]
@@ -32,6 +44,7 @@ export function ShopInvoiceScreen({ products, onCreate }: ShopInvoiceScreenProps
   const [failed, setFailed] = useState(false)
   const [invoice, setInvoice] = useState<ShopInvoice | null>(null)
   const [sold, setSold] = useState<ShopInvoiceInput | null>(null)
+  const secondsLeft = useSecondsLeft(invoice?.expires_at ?? null)
 
   const typeLabel = { coin: t('coin'), bar: t('bar'), jewelry: t('jewelry') }
   const header = <ScreenHeader title={t('invTitle')} actions={<UtilityActions />} />
@@ -81,16 +94,24 @@ export function ShopInvoiceScreen({ products, onCreate }: ShopInvoiceScreenProps
   }
 
   if (invoice && sold) {
-    const until = new Date(invoice.expires_at).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })
+    const expired = secondsLeft === 0
+    const clock = `${String(Math.floor((secondsLeft ?? 0) / 60)).padStart(2, '0')}:${String((secondsLeft ?? 0) % 60).padStart(2, '0')}`
     return (
       <Screen>
         {header}
         <View style={{ gap: spacing[4], alignItems: 'center' }}>
-          <Text variant="heading">{t('invQrTitle')}</Text>
-          {/* White card behind the code: scanners need a light background, also in dark mode. */}
-          <View accessible accessibilityLabel={t('invQrLabel')} style={{ padding: spacing[4], borderRadius: radius.card, backgroundColor: qrColors.background }}>
-            <QRCode value={invoice.token} size={240} backgroundColor={qrColors.background} color={qrColors.foreground} />
-          </View>
+          <Text variant="heading">{expired ? t('invExpiredTitle') : t('invQrTitle')}</Text>
+          {expired ? (
+            // The expired code is removed from the screen so nobody tries to scan it.
+            <Text variant="label" tone="muted" style={{ textAlign: 'center' }}>
+              {t('invExpiredBody')}
+            </Text>
+          ) : (
+            // White card behind the code: scanners need a light background, also in dark mode.
+            <View accessible accessibilityLabel={t('invQrLabel')} style={{ padding: spacing[4], borderRadius: radius.card, backgroundColor: qrColors.background }}>
+              <QRCode value={invoice.token} size={240} backgroundColor={qrColors.background} color={qrColors.foreground} />
+            </View>
+          )}
           <Text variant="label" tone="muted">
             {t('invSummary', {
               type: typeLabel[sold.piece_type],
@@ -99,9 +120,11 @@ export function ShopInvoiceScreen({ products, onCreate }: ShopInvoiceScreenProps
               price: moneyFromPiasters(sold.price_piasters, t, language),
             })}
           </Text>
-          <Text variant="caption" tone="muted">
-            {t('invExpires', { time: until })}
-          </Text>
+          {expired ? null : (
+            <Text variant="label" tone="gold">
+              {t('invCountdown', { time: localizeDigits(clock, language) })}
+            </Text>
+          )}
           <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>
             {t('invQrNote')}
           </Text>

@@ -81,5 +81,8 @@
   "invExpires": "Valid until {{time}}",
   "invNew": "New invoice",
   "invQrLabel": "Invoice QR code",
-  "invSummary": "{{type}} · {{karat}} · {{weight}} · {{price}}"
+  "invSummary": "{{type}} · {{karat}} · {{weight}} · {{price}}",
+  "invCountdown": "Expires in {{time}}",
+  "invExpiredTitle": "This QR has expired",
+  "invExpiredBody": "It can no longer be scanned. Create a new invoice for the customer."
 }
