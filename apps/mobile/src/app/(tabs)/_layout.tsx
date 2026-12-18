@@ -9,6 +9,7 @@ import { useTheme } from '../../theme'
 const tabs: { name: string; titleKey: string; icon: IconName }[] = [
   { name: 'prices', titleKey: 'prices', icon: 'prices' },
   { name: 'vault', titleKey: 'vault', icon: 'vault' },
+  { name: 'shops', titleKey: 'tabShops', icon: 'shop' },
   { name: 'zakat', titleKey: 'zakat', icon: 'zakat' },
   { name: 'calculators', titleKey: 'calculators', icon: 'calculator' },
   { name: 'settings', titleKey: 'settings', icon: 'settings' },

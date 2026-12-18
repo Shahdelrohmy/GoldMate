@@ -11,6 +11,9 @@ import en from './en.json';
 // M1 (W4) texts live in their own files so they never conflict with the base files.
 import arM1 from './m1.ar.json';
 import enM1 from './m1.en.json';
+// M2 (W4) texts, same idea: their own files.
+import arM2 from './m2.ar.json';
+import enM2 from './m2.en.json';
 
 export type Language = 'ar' | 'en';
 
@@ -59,8 +62,8 @@ async function initializeI18n() {
 
   await i18n.use(initReactI18next).init({
     resources: {
-      ar: { translation: { ...ar, ...arM1 } },
-      en: { translation: { ...en, ...enM1 } },
+      ar: { translation: { ...ar, ...arM1, ...arM2 } },
+      en: { translation: { ...en, ...enM1, ...enM2 } },
     },
     lng: startLanguage,
     fallbackLng: 'en',

@@ -34,6 +34,7 @@ const icons = {
   chevron: [p('m15 18-6-6 6-6')], // points left
   refresh: [p('M20 7v5h-5'), p('M4 17v-5h5M6.1 8a7 7 0 0 1 11.6-2.4L20 8M4 16l2.3 2.4A7 7 0 0 0 18 16')],
   camera: [p('M4 7h3l2-3h6l2 3h3v13H4V7Z'), circle(12, 13, 4)],
+  shop: [p('M3 9 5 4h14l2 5'), p('M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0'), p('M5 12v8h14v-8M10 20v-4h4v4')],
   info: [circle(12, 12, 9), p('M12 11v5M12 8h.01')],
 } satisfies Record<string, Shape[]>
 
