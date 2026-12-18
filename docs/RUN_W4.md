@@ -38,4 +38,4 @@ Leave `EXPO_PUBLIC_API_URL` empty: the app finds your computer and uses port 300
 6. Shop owner: My shop dashboard shows the sale.
 
 The automatic API check: `cd services/api && npm run check:w4` (TEST accounts only, see `.env.example`).
-Note: the shops list is empty until a shop is approved (demo data B3 is not loaded yet).
+Demo shops (B3): `cd services/api && npm run seed:shops` adds 6 FAKE approved shops with products, 3 offers and reviews (needs `SEED_DEMO_PASSWORD` in `.env`; development project only). Logins: `demo.shop1..6@goldmate.test` and `demo.customer1..4@goldmate.test` with that password. It does not add price ranges (those must come from real data).
