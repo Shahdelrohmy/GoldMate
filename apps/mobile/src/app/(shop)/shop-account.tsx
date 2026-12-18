@@ -1,14 +1,17 @@
 import { useRouter } from 'expo-router'
-import { getMyDashboard } from '../../api'
+import { getMyDashboard, setShopPremium } from '../../api'
+import { useAuth } from '../../features/auth/AuthProvider'
 import { useShop } from '../../features/shop/ShopProvider'
 import { useAsyncData } from '../../hooks/use-async-data'
 import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus'
-import { MyShopScreen } from '../../screens'
+import { MyShopScreen, PremiumForm } from '../../screens'
 
-// "My shop" tab (S7). The route name stays shop-account; only the tab title changed.
+// "My shop" tab (S7, M1) with the premium form (F-19, S4, M2). The route name stays shop-account.
+// Shop details are read-only here (an approved shop cannot be edited, the API answers 409).
 export default function ShopAccountRoute() {
   const router = useRouter()
-  const { shop } = useShop()
+  const { ownerKey } = useAuth()
+  const { shop, setShop } = useShop()
   const { data, status, error, refreshing, refresh, retry } = useAsyncData(getMyDashboard, [])
   useRefreshOnFocus(refresh)
   return (
@@ -23,6 +26,9 @@ export default function ShopAccountRoute() {
       onOpenCatalog={() => router.push('/catalog')}
       onOpenShopDetails={() => router.push('/shop')}
       onOpenSettings={() => router.push('/account-settings')}
+      premiumSection={
+        shop?.status === 'approved' ? <PremiumForm current={shop.premium} onSave={async (premium) => setShop(await setShopPremium(ownerKey, premium))} /> : null
+      }
     />
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { Badge, Button, Card, OptionChips, Screen, ScreenHeader, StatePanel, Text, UtilityActions } from '../components'
 import type { SalesTotals, ShopDashboard } from '../api/marketplace'
@@ -20,13 +20,15 @@ type MyShopScreenProps = {
   onOpenCatalog: () => void
   onOpenShopDetails: () => void
   onOpenSettings: () => void
+  /** S4 (M2): the premium form. Shown only for an approved shop. */
+  premiumSection?: ReactNode
 }
 
 type Period = 'today' | 'month' | 'all_time'
 
 // S7: the "My shop" tab. Sales on top (what was sold), then my products, then the shop details.
 // A sale = an invoice a customer redeemed by scanning the QR. No customer identity is shown.
-export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRefresh, onRetry, onOpenCatalog, onOpenShopDetails, onOpenSettings }: MyShopScreenProps) {
+export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRefresh, onRetry, onOpenCatalog, onOpenShopDetails, onOpenSettings, premiumSection }: MyShopScreenProps) {
   const { t, language } = useLanguage()
   const { spacing } = useTheme()
   const [period, setPeriod] = useState<Period>('today')
@@ -187,6 +189,7 @@ export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRef
               </Text>
             </Card>
           ) : null}
+          {premiumSection}
           <Button title={t('shopTitle')} variant="outline" fullWidth onPress={onOpenShopDetails} />
           {/* Settings holds language, privacy, export, delete account and the way to sign out (F-05). */}
           <Button title={t('settings')} variant="outline" fullWidth onPress={onOpenSettings} />

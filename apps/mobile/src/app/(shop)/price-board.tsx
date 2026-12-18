@@ -1,5 +1,42 @@
-import { ShopPlaceholderScreen } from '../../screens/ShopPlaceholderScreen'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useRef } from 'react'
+import { getPriceBoard } from '../../api'
+import { ApiError } from '../../api/client'
+import { errorReason } from '../../api/error-reason'
+import { useAuth } from '../../features/auth/AuthProvider'
+import { useAsyncData } from '../../hooks/use-async-data'
+import { useLanguage } from '../../i18n'
+import { PriceBoardScreen } from '../../screens/PriceBoardScreen'
 
 export default function PriceBoardRoute() {
-  return <ShopPlaceholderScreen titleKey="shopTabPrices" />
+  const router = useRouter()
+  const { language } = useLanguage()
+  const { ownerKey } = useAuth()
+  const { data, status, error, refreshing, retry, refresh } = useAsyncData(() => getPriceBoard(ownerKey, language === 'ar' ? 'ar-EG' : 'en-US'), [ownerKey, language])
+  // The premium is edited in another tab: reload quietly when this tab comes back. The first focus is skipped (loaded on mount).
+  const firstFocus = useRef(true)
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false
+        return
+      }
+      refresh()
+    }, []), // eslint-disable-line react-hooks/exhaustive-deps
+  )
+  const premiumMissing = status === 'error' && error instanceof ApiError && error.code === 'premium_not_set'
+  const reason = status === 'error' && !premiumMissing ? errorReason(error) : undefined
+  return (
+    <PriceBoardScreen
+      status={status}
+      data={data}
+      premiumMissing={premiumMissing}
+      errorKey={reason?.key}
+      errorCode={reason?.code}
+      refreshing={refreshing}
+      onRefresh={refresh}
+      onRetry={retry}
+      onSetPremium={() => router.navigate('/shop-account')}
+    />
+  )
 }

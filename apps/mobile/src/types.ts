@@ -92,8 +92,25 @@ export type Preferences = {
 }
 
 export type ShopStatus = 'pending' | 'approved' | 'rejected' | 'suspended'
-export type Shop = { status: ShopStatus; name: string; address: string; phone: string; rejectionReason: string | null }
-export type ShopFormInput = { name: string; address: string; phone: string; licenseDataUrl?: string }
+export type PremiumType = 'per_piece' | 'per_gram' | 'percent'
+/** per_piece and per_gram are in EGP (the API stores whole piasters); percent is a percentage (2.5 = 2.5%). */
+export type ShopPremium = { type: PremiumType; value: number }
+export type Shop = {
+  status: ShopStatus
+  name: string
+  address: string
+  phone: string
+  rejectionReason: string | null
+  /** Both null when the shop never set its location. */
+  latitude: number | null
+  longitude: number | null
+  /** null until the shop sets its premium (F-19). */
+  premium: ShopPremium | null
+}
+export type ShopFormInput = { name: string; address: string; phone: string; licenseDataUrl?: string; latitude?: number; longitude?: number }
+
+export type PriceBoardRow = { karat: Karat; marketPerGram: number; shopPerGram: number }
+export type PriceBoard = { rows: PriceBoardRow[]; premium: ShopPremium; updatedAt: string }
 
 export type BuySellCalcInput = { weightG: number; karat: Karat; makingCharge?: number }
 export type BuySellResult = {

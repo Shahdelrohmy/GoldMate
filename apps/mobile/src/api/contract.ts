@@ -1,4 +1,4 @@
-// Types copied BY HAND from contracts/openapi.yaml (v1.2.0). Money is integer piasters (1 EGP = 100).
+// Types copied BY HAND from contracts/openapi.yaml (v1.8.0). Money is integer piasters (1 EGP = 100).
 // If the contract changes, change this file in the same PR.
 export type Karat = 24 | 21 | 18
 
@@ -135,4 +135,15 @@ export type ShopDto = {
   rejection_reason: string | null
   premium: { type: 'per_piece' | 'per_gram' | 'percent'; value: number } | null
   created_at: string
+}
+
+export type ShopPremiumDto = { type: 'per_piece' | 'per_gram' | 'percent'; value: number }
+
+/** GET /shops/me/price-board. The API answers 409 premium_not_set before the premium is set, 404 price_unavailable without a price. */
+export type PriceBoardDto = {
+  fetched_at: string
+  premium: ShopPremiumDto
+  gram_price_piasters: Record<string, number>
+  shop_gram_price_piasters: Record<string, number>
+  is_estimate: boolean
 }

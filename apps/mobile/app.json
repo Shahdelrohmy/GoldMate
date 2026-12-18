@@ -46,6 +46,12 @@
           "imageWidth": 76
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "GoldMate uses your location only while the app is open, to show the distance to gold shops and to place your shop on the map."
+        }
+      ],
       "expo-font"
     ],
     "experiments": {
