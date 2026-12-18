@@ -36,7 +36,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'deal_threshold_pct', label: 'dealLabel', help: 'dealHelp', isValid: (v) => v >= 0 && v <= 100 },
   { key: 'label_tolerance_pct', label: 'toleranceLabel', help: 'toleranceHelp', isValid: (v) => v >= 0 && v <= 100 },
   { key: 'rating_prior_mean', label: 'priorMeanLabel', help: 'priorMeanHelp', isValid: (v) => v >= 1 && v <= 5 },
-  { key: 'rating_prior_weight', label: 'priorWeightLabel', help: 'priorWeightHelp', isValid: (v) => v >= 0 && v <= 1000 },
+  { key: 'rating_prior_weight', label: 'priorWeightLabel', help: 'priorWeightHelp', isValid: (v) => v >= 1 && v <= 1000 },
   { key: 'low_star_weight', label: 'lowStarLabel', help: 'lowStarHelp', isValid: (v) => v >= 1 && v <= 10 },
 ]
 
