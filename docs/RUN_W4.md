@@ -9,7 +9,7 @@ cp .env.example .env      # fill SUPABASE_URL and SUPABASE_SECRET_KEY (private, 
 npm install
 npm run dev               # http://localhost:3000  (check: /health)
 ```
-`ADMIN_WEB_ORIGINS` must contain the Admin address (default http://localhost:5173).
+`ADMIN_WEB_ORIGINS` must contain the Admin address AND `http://localhost:8081` if you open the mobile app in a browser (Expo web). Example: `ADMIN_WEB_ORIGINS=http://localhost:5173,http://localhost:8081`. Restart the API after changing `.env`.
 
 ## 2. Admin (terminal 2)
 ```

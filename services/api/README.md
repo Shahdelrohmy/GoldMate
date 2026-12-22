@@ -16,7 +16,7 @@ npm run seed             # fake demo users, prices and 10 gold records (DEV proj
 
 Apply the two `20261211*` migrations in `../../supabase/migrations/` before running this version.
 Admin endpoints (`/admin/shops`, `/admin/settings/{key}`, `/admin/price-ranges`) need a user whose `profiles.role` is `admin`.
-The Admin web's browser address must be in `ADMIN_WEB_ORIGINS` (default `http://localhost:5173`).
+The Admin web's browser address must be in `ADMIN_WEB_ORIGINS` (default `http://localhost:5173,http://localhost:8081`; 8081 is the mobile app opened in a browser with `w` in Expo).
 The shop, zakat payment and QR endpoints are in the contract but not implemented yet.
 
 ## Layout

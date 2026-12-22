@@ -22,7 +22,7 @@ const schema = z
     GOLD_PRICE_API_URL: optionalUrl,
     FX_API_URL: optionalUrl,
     // Comma-separated browser origins of the Admin web (CORS). Default: the Vite dev server.
-    ADMIN_WEB_ORIGINS: z.string().default('http://localhost:5173'),
+    ADMIN_WEB_ORIGINS: z.string().default('http://localhost:5173,http://localhost:8081'),
   })
   .refine((v) => v.SUPABASE_SECRET_KEY !== undefined || v.SUPABASE_SERVICE_ROLE_KEY !== undefined, {
     message: 'Set SUPABASE_SECRET_KEY (or the legacy SUPABASE_SERVICE_ROLE_KEY)',
