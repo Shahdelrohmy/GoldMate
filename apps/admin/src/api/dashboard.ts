@@ -10,3 +10,15 @@ export type PriceHistory = {
 
 export const getPriceHistory = (karat: 24 | 21 | 18, range: PriceRangeKey) =>
   apiFetch<PriceHistory>(`/prices/history?karat=${karat}&range=${range}`)
+
+// GET /admin/stats (contract 1.9.0): counts and sums only, no personal data.
+export type AdminStats = {
+  users: { total: number; individuals: number; shops: number; admins: number; new_last_7_days: number }
+  shops: { pending: number; approved: number; rejected: number; suspended: number }
+  catalog: { products: number; vault_records: number; reviews: number }
+  invoices: { issued: number; redeemed: number; pending: number; expired: number }
+  sales: { count: number; weight_g: number; amount_piasters: number }
+  sales_by_day: { day: string; count: number; amount_piasters: number }[]
+}
+
+export const getAdminStats = () => apiFetch<AdminStats>('/admin/stats')

@@ -1,6 +1,7 @@
 import express, { type Express } from 'express'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AdminRepo } from './db/admin.js'
+import type { AdminStatsRepo } from './db/adminStats.js'
 import type { AccountRepo } from './db/account.js'
 import type { ConsentsRepo } from './db/consents.js'
 import type { DashboardRepo } from './db/dashboard.js'
@@ -17,6 +18,7 @@ import { cors } from './middleware/cors.js'
 import { errorHandler, notFound } from './middleware/error.js'
 import { adminRouter } from './routes/admin.js'
 import { adminPricesRouter } from './routes/adminPrices.js'
+import { adminStatsRouter } from './routes/adminStats.js'
 import { calculatorsRouter } from './routes/calculators.js'
 import { consentsRouter } from './routes/consents.js'
 import { dashboardRouter } from './routes/dashboard.js'
@@ -47,6 +49,7 @@ export function createApp(deps: {
   accountRepo?: AccountRepo
   priceRangesRepo?: PriceRangesRepo
   adminRepo?: AdminRepo
+  adminStatsRepo?: AdminStatsRepo
   shopsRepo?: ShopsRepo
   invoicesRepo?: InvoicesRepo
   offersRepo?: OffersRepo
@@ -110,6 +113,7 @@ export function createApp(deps: {
   }
 
   if (deps.adminRepo) app.use(adminRouter(deps.verifyToken, deps.adminRepo))
+  if (deps.adminStatsRepo) app.use(adminStatsRouter(deps.verifyToken, deps.adminStatsRepo))
 
   app.use(notFound)
   app.use(errorHandler)

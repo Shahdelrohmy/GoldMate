@@ -3,6 +3,7 @@ import { createApp } from './app.js'
 import { loadEnv } from './config/env.js'
 import { saveGoldPrice } from './db/goldPrices.js'
 import { createAdminRepo } from './db/admin.js'
+import { createAdminStatsRepo } from './db/adminStats.js'
 import { createAccountRepo } from './db/account.js'
 import { createConsentsRepo } from './db/consents.js'
 import { createDashboardRepo } from './db/dashboard.js'
@@ -33,6 +34,7 @@ const app = createApp({
   accountRepo: createAccountRepo(supabase),
   priceRangesRepo: createPriceRangesRepo(supabase),
   adminRepo: createAdminRepo(supabase),
+  adminStatsRepo: createAdminStatsRepo(supabase),
   shopsRepo: createShopsRepo(supabase),
   invoicesRepo: createInvoicesRepo(supabase),
   offersRepo: createOffersRepo(supabase),

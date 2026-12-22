@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getLatestPrice, type PriceSnapshot } from '../api/goldPrices'
-import { getPriceHistory, type PriceHistory, type PriceRangeKey } from '../api/dashboard'
+import { getAdminStats, getPriceHistory, type AdminStats, type PriceHistory, type PriceRangeKey } from '../api/dashboard'
 import { listRanges } from '../api/priceRanges'
 import { listShops, SHOP_STATUSES, type AdminShop, type ShopStatus } from '../api/shops'
 import { ColumnChart, DonutChart, HorizontalBars, LineChart } from '../components/charts'
@@ -38,15 +38,19 @@ export function DashboardPage() {
   const [karat, setKarat] = useState<24 | 21 | 18>(21)
   const [range, setRange] = useState<PriceRangeKey>('1M')
   const [history, setHistory] = useState<PriceHistory>()
+  const [stats, setStats] = useState<AdminStats>()
+  const [statsFailed, setStatsFailed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
-    Promise.allSettled([listShops(), getLatestPrice(), listRanges()]).then(([s, p, r]) => {
+    Promise.allSettled([listShops(), getLatestPrice(), listRanges(), getAdminStats()]).then(([s, p, r, st]) => {
       if (cancelled) return
       if (s.status === 'fulfilled') setShops(s.value)
       else setFailed(true)
       setSnap(p.status === 'fulfilled' ? p.value : null)
       if (r.status === 'fulfilled') setRangeCount(r.value.length)
+      if (st.status === 'fulfilled') setStats(st.value)
+      else setStatsFailed(true)
     })
     return () => {
       cancelled = true
@@ -96,6 +100,7 @@ export function DashboardPage() {
         </div>
       </div>
       {failed ? <div className="notice">{t('dashLoadFailed')}</div> : null}
+      {statsFailed ? <div className="notice">{t('statsLoadFailed')}</div> : null}
 
       <div className="kpis">
         <div className="kpi">
@@ -124,6 +129,30 @@ export function DashboardPage() {
           <div className="kpi-value">{gram21 !== undefined ? `${egp(gram21)}` : '-'}</div>
           <div className="kpi-note">{snap ? t('kpiGoldNote', { time: dateTime(snap.fetched_at) }) : t('kpiNoData')}</div>
         </div>
+        {stats ? (
+          <>
+            <div className="kpi">
+              <div className="kpi-label">{t('kpiUsers')}</div>
+              <div className="kpi-value">{stats.users.total}</div>
+              <div className="kpi-note up">{t('kpiUsersNote', { count: stats.users.new_last_7_days })}</div>
+            </div>
+            <div className="kpi good">
+              <div className="kpi-label">{t('kpiSales')}</div>
+              <div className="kpi-value">{egp(stats.sales.amount_piasters)}</div>
+              <div className="kpi-note">{t('kpiSalesNote', { count: stats.sales.count })}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('kpiInvoices')}</div>
+              <div className="kpi-value">{stats.invoices.issued}</div>
+              <div className="kpi-note">{t('kpiInvoicesNote', { count: stats.invoices.redeemed })}</div>
+            </div>
+            <div className="kpi">
+              <div className="kpi-label">{t('kpiVault')}</div>
+              <div className="kpi-value">{stats.catalog.vault_records}</div>
+              <div className="kpi-note">{t('kpiVaultNote', { products: stats.catalog.products, reviews: stats.catalog.reviews })}</div>
+            </div>
+          </>
+        ) : null}
       </div>
 
       <div className="grid-2">
@@ -143,6 +172,26 @@ export function DashboardPage() {
           {approved === 0 ? <div className="empty">{t('chartNoShops')}</div> : <HorizontalBars bars={premiumBars} />}
         </section>
       </div>
+
+      {stats ? (
+        <div className="grid-2">
+          <section className="card panel">
+            <h2>{t('chartSalesByDay')}</h2>
+            <ColumnChart bars={stats.sales_by_day.map((x) => ({ label: x.day.slice(5), value: Math.round(x.amount_piasters / 100) }))} color="var(--chart-2)" />
+          </section>
+          <section className="card panel">
+            <h2>{t('chartInvoiceStatus')}</h2>
+            <DonutChart
+              centerLabel={t('chartInvoicesTotal')}
+              slices={[
+                { label: t('invoiceRedeemed'), value: stats.invoices.redeemed, color: 'var(--chart-2)' },
+                { label: t('invoicePending'), value: stats.invoices.pending, color: 'var(--chart-1)' },
+                { label: t('invoiceExpired'), value: stats.invoices.expired, color: 'var(--chart-4)' },
+              ]}
+            />
+          </section>
+        </div>
+      ) : null}
 
       <section className="card panel" style={{ marginBottom: 'var(--space-4)' }}>
         <div className="panel-head">

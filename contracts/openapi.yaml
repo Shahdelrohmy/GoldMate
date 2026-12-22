@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.8.0
+  version: 1.9.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -12,6 +12,7 @@ info:
     LOCAL MARKET PREMIUM: a percentage in app_settings (`local_market_premium_pct`, 0 to 50, edited by the Admin; missing = 0). It is applied
     to /prices/latest, /prices/history, the Vault summary, the calculators, the price check and the zakat value, so they all agree. The
     response shapes do not change. The Spread is still applied after it, only to selling and break-even numbers.
+    v1.9.0 (Month 1 UI, additions only): GET /admin/stats for the Admin dashboard.
     v1.8.0 (W4, additions only): invoice product_id, shop offers, shop dashboard, reviews, /marketplace and new Admin settings.
     A shop's EFFECTIVE premium is the value of its running offer, or its base premium. Price board, catalog and marketplace use it.
     Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
@@ -741,6 +742,23 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         default: { $ref: "#/components/responses/Error" }
 
+  /admin/stats:
+    get:
+      summary: "Admin only. Platform numbers for the Admin dashboard (counts and sums, no personal data)"
+      description: |
+        Users by role, shops by status, products, Vault records, reviews, QR invoices by status, and the money of redeemed invoices
+        (a sale = an invoice a customer redeemed). `sales_by_day` has one entry per Cairo calendar day for the last 14 days, oldest first,
+        days without sales included with zeros. Names, emails and customer ids are never returned.
+      responses:
+        "200":
+          description: Platform stats
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminStats" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
   /admin/shops/{id}:
     parameters:
       - name: id
@@ -1356,6 +1374,59 @@ components:
             rejection_reason: { type: string, nullable: true }
             premium: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/ShopPremium" }] }
             created_at: { type: string, format: date-time }
+
+    AdminStats:
+      type: object
+      required: [users, shops, catalog, invoices, sales, sales_by_day]
+      properties:
+        users:
+          type: object
+          required: [total, individuals, shops, admins, new_last_7_days]
+          properties:
+            total: { type: integer }
+            individuals: { type: integer }
+            shops: { type: integer }
+            admins: { type: integer }
+            new_last_7_days: { type: integer }
+        shops:
+          type: object
+          required: [pending, approved, rejected, suspended]
+          properties:
+            pending: { type: integer }
+            approved: { type: integer }
+            rejected: { type: integer }
+            suspended: { type: integer }
+        catalog:
+          type: object
+          required: [products, vault_records, reviews]
+          properties:
+            products: { type: integer }
+            vault_records: { type: integer }
+            reviews: { type: integer }
+        invoices:
+          type: object
+          required: [issued, redeemed, pending, expired]
+          properties:
+            issued: { type: integer }
+            redeemed: { type: integer }
+            pending: { type: integer, description: "Not scanned yet and still valid" }
+            expired: { type: integer }
+        sales:
+          type: object
+          required: [count, weight_g, amount_piasters]
+          properties:
+            count: { type: integer }
+            weight_g: { type: number }
+            amount_piasters: { type: integer, format: int64 }
+        sales_by_day:
+          type: array
+          items:
+            type: object
+            required: [day, count, amount_piasters]
+            properties:
+              day: { type: string, description: "Cairo calendar day, YYYY-MM-DD" }
+              count: { type: integer }
+              amount_piasters: { type: integer, format: int64 }
 
     AdminShop:
       allOf:
