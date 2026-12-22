@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { setConsent } from '../api'
 import { useAuth } from '../features/auth/AuthProvider'
 import { PrivacyPromptScreen } from '../screens/ConsentsScreen'
+import { goBack } from '../utils/navigation'
 
 export default function PrivacyRoute() {
   const router = useRouter()
@@ -14,13 +15,13 @@ export default function PrivacyRoute() {
     <PrivacyPromptScreen
       saving={saving}
       failed={failed}
-      onSkip={() => router.back()}
+      onSkip={() => goBack(router)}
       onAnswer={async (granted) => {
         setSaving(true)
         setFailed(false)
         try {
           await setConsent(ownerKey, 'privacy', granted)
-          router.back()
+          goBack(router)
         } catch {
           setFailed(true)
           setSaving(false)

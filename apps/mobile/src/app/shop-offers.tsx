@@ -3,6 +3,7 @@ import { createMyOffer, endMyOffer, getMyOffers } from '../api/shop-offers'
 import { useShop } from '../features/shop/ShopProvider'
 import { useAsyncData } from '../hooks/use-async-data'
 import { ShopOffersScreen } from '../screens/ShopOffersScreen'
+import { goBack } from '../utils/navigation'
 
 // M5. Money offers go to the API in whole piasters (like the premium); a percent offer stays a percent.
 export default function ShopOffersRoute() {
@@ -17,7 +18,7 @@ export default function ShopOffersRoute() {
       base={base}
       error={error}
       refreshing={refreshing}
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRefresh={refresh}
       onRetry={retry}
       onStart={async ({ title, value, days }) => {

@@ -3,6 +3,7 @@ import { getMarketplaceProduct } from '../../../api'
 import { ApiError } from '../../../api/client'
 import { useAsyncData } from '../../../hooks/use-async-data'
 import { MarketplaceProductScreen } from '../../../screens'
+import { goBack } from '../../../utils/navigation'
 
 // M-2: one product of an approved shop.
 export default function MarketplaceProductRoute() {
@@ -25,7 +26,7 @@ export default function MarketplaceProductRoute() {
       status={status}
       product={data ?? undefined}
       error={error}
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRetry={retry}
       onOpenShop={(shopId) => router.push({ pathname: '/marketplace/shop/[id]', params: { id: shopId } })}
     />

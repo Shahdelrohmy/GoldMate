@@ -4,6 +4,7 @@ import { getConsents, setConsent } from '../api'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useAsyncData } from '../hooks/use-async-data'
 import { ConsentsScreen } from '../screens/ConsentsScreen'
+import { goBack } from '../utils/navigation'
 
 export default function ConsentsRoute() {
   const router = useRouter()
@@ -20,7 +21,7 @@ export default function ConsentsRoute() {
       tracking={granted('activity_tracking')}
       saving={saving}
       failed={failed}
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRetry={retry}
       onChange={async (type, next) => {
         setSaving(true)

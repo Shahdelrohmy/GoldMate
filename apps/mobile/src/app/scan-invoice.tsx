@@ -2,13 +2,14 @@ import { useRouter } from 'expo-router'
 import { redeemShopQr } from '../api'
 import { ApiError } from '../api/client'
 import { ScanInvoiceScreen } from '../screens'
+import { goBack } from '../utils/navigation'
 
 // F-10: scan a shop invoice QR from the Vault. Errors are turned into a translation key for the screen.
 export default function ScanInvoiceRoute() {
   const router = useRouter()
   return (
     <ScanInvoiceScreen
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRedeem={async (token) => {
         try {
           return (await redeemShopQr(token)).id

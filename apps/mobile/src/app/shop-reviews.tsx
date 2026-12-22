@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router'
 import { getMyShopReviews, replyToReview } from '../api/shop-offers'
 import { useAsyncData } from '../hooks/use-async-data'
 import { ShopReviewsScreen } from '../screens/ShopReviewsScreen'
+import { goBack } from '../utils/navigation'
 
 // R4. The shop reads its reviews and replies (PUT replaces the previous reply).
 export default function ShopReviewsRoute() {
@@ -13,7 +14,7 @@ export default function ShopReviewsRoute() {
       data={data}
       error={error}
       refreshing={refreshing}
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRefresh={refresh}
       onRetry={retry}
       onReply={async (reviewId, reply) => {

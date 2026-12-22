@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { createMyProduct, deleteMyProduct, getMyProducts, updateMyProduct } from '../api'
 import { useAsyncData } from '../hooks/use-async-data'
 import { ProductFormScreen } from '../screens'
+import { goBack } from '../utils/navigation'
 
 // Add (no id) or edit (id) one catalog product.
 export default function ProductFormRoute() {
@@ -14,7 +15,7 @@ export default function ProductFormRoute() {
   )
   // Product not in my catalog any more (deleted elsewhere): go back to the list.
   if (id && status === 'ready' && data === null) {
-    router.back()
+    goBack(router)
     return null
   }
   return (
@@ -24,16 +25,16 @@ export default function ProductFormRoute() {
       status={id ? status : 'ready'}
       error={error}
       existing={data ?? undefined}
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRetry={retry}
       onSubmit={async (input) => {
         if (id) await updateMyProduct(id, input)
         else await createMyProduct(input)
-        router.back()
+        goBack(router)
       }}
       onDelete={id ? async () => {
         await deleteMyProduct(id)
-        router.back()
+        goBack(router)
       } : undefined}
     />
   )

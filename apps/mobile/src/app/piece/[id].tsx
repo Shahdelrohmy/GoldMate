@@ -3,6 +3,7 @@ import { getInvoiceUrl, getVaultRecord } from '../../api'
 import { ApiError } from '../../api/client'
 import { useAsyncData } from '../../hooks/use-async-data'
 import { PieceDetailScreen } from '../../screens'
+import { goBack } from '../../utils/navigation'
 
 export default function PieceDetailRoute() {
   const router = useRouter()
@@ -24,5 +25,5 @@ export default function PieceDetailRoute() {
   const invoicePath = data?.invoicePath
   const invoice = useAsyncData(async () => (invoicePath ? getInvoiceUrl(invoicePath) : null), [invoicePath])
   const invoiceUrl = invoice.status === 'loading' ? undefined : invoice.status === 'error' ? null : (invoice.data ?? null)
-  return <PieceDetailScreen status={status} piece={data ?? undefined} onBack={() => router.back()} onRetry={retry} invoiceUrl={invoiceUrl} />
+  return <PieceDetailScreen status={status} piece={data ?? undefined} onBack={() => goBack(router)} onRetry={retry} invoiceUrl={invoiceUrl} />
 }

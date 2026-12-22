@@ -3,6 +3,7 @@ import { getMarketplaceShop, getMarketplaceShopProducts } from '../../../api'
 import { ApiError } from '../../../api/client'
 import { useAsyncData } from '../../../hooks/use-async-data'
 import { MarketplaceShopScreen } from '../../../screens'
+import { goBack } from '../../../utils/navigation'
 
 // M-1. Opened from the Marketplace tab. lat and lng are optional: when the tab has the user's location it passes them
 // so the page can show the distance (they are sent to the API for that one request and never stored).
@@ -31,7 +32,7 @@ export default function MarketplaceShopRoute() {
       products={products.data ?? []}
       productsStatus={products.status === 'empty' ? 'ready' : products.status}
       error={shop.error}
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       onRetry={() => {
         shop.retry()
         products.retry()

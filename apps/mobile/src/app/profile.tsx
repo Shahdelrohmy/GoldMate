@@ -3,6 +3,7 @@ import { useAuth } from '../features/auth/AuthProvider'
 import { useShop } from '../features/shop/ShopProvider'
 import { useOnboarding } from '../features/onboarding/OnboardingProvider'
 import { ProfileScreen } from '../screens'
+import { goBack } from '../utils/navigation'
 
 export default function ProfileRoute() {
   const router = useRouter()
@@ -13,7 +14,7 @@ export default function ProfileRoute() {
   const accountType = devMode ? chosenType : role === 'shop' ? 'shop' : 'individual'
   return (
     <ProfileScreen
-      onBack={() => router.back()}
+      onBack={() => goBack(router)}
       name={user?.name ?? null}
       email={user?.email ?? null}
       accountType={accountType}
