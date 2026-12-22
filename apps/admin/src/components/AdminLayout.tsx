@@ -4,6 +4,7 @@ import { t, type StringKey } from '../strings'
 
 // Sidebar entries. Pages marked "soon" are filled in W4 (see the plan).
 const NAV: { to: string; label: StringKey }[] = [
+  { to: '/dashboard', label: 'navDashboard' },
   { to: '/settings', label: 'navSettings' },
   { to: '/shops', label: 'navShops' },
   { to: '/price-ranges', label: 'navRanges' },
@@ -34,7 +35,7 @@ export function AdminLayout() {
           </button>
         </div>
       </aside>
-      <main className="content">
+      <main className="content wide">
         <Outlet />
       </main>
     </div>

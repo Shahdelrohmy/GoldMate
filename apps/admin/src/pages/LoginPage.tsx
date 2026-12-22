@@ -11,7 +11,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
-  if (state === 'admin' || state === 'checking') return <Navigate to="/settings" replace />
+  if (state === 'admin' || state === 'checking') return <Navigate to="/dashboard" replace />
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()

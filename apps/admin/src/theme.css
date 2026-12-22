@@ -23,3 +23,12 @@
   --font: system-ui, 'Segoe UI', Roboto, sans-serif;
   --sidebar-width: 240px;
 }
+
+/* Chart colors for the dashboard */
+:root {
+  --chart-1: #b8891a;
+  --chart-2: #1a7f4b;
+  --chart-3: #b42318;
+  --chart-4: #6b665c;
+  --chart-5: #3b6ea5;
+}

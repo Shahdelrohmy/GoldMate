@@ -1,0 +1,15 @@
+{
+  "profileAccountSection": "بيانات الحساب",
+  "profileShopSection": "محلي",
+  "profileShopStatus": "الحالة",
+  "profileShopPremium": "الـ Premium",
+  "profileShopPremiumMissing": "لم يتم تحديده بعد",
+  "profileOpenMyShop": "افتح محلي",
+  "profileBecomeShop": "عندك محل ذهب؟",
+  "profileBecomeShopBody": "سجّل المحل لتنشر الأسعار الحية والمنتجات. الأدمن بيراجع الرخصة الأول.",
+  "signOutConfirmTitle": "تسجيل الخروج؟",
+  "signOutConfirmBody": "تقدر تسجّل دخول تاني في أي وقت.",
+  "settingsAccountSection": "الحساب",
+  "settingsShopNote": "حساب محل: إعدادات الزكاة لحسابات الأفراد فقط.",
+  "myShopHeroSince": "محل مسجّل"
+}

@@ -33,7 +33,7 @@ type Period = 'today' | 'month' | 'all_time'
 // A sale = an invoice a customer redeemed by scanning the QR. No customer identity is shown.
 export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRefresh, onRetry, onOpenCatalog, onOpenShopDetails, onOpenSettings, onOpenOffers, onOpenReviews, premiumSection }: MyShopScreenProps) {
   const { t, language } = useLanguage()
-  const { spacing } = useTheme()
+  const { spacing, colors, radius } = useTheme()
   const [period, setPeriod] = useState<Period>('today')
   const typeLabel: Record<string, string> = { coin: t('coin'), bar: t('bar'), jewelry: t('jewelry') }
   const periodLabel: Record<Period, string> = { today: t('dashToday'), month: t('dashMonth'), all_time: t('dashAllTime') }
@@ -172,6 +172,22 @@ export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRef
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader title={t('shopTabMine')} actions={<UtilityActions />} />
       <View style={{ gap: spacing[6] }}>
+        {shop ? (
+          <Card style={{ padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[4] }}>
+            <View style={{ width: 56, height: 56, borderRadius: radius.pill, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}>
+              <Text variant="title" tone="onGold">
+                {shop.name.trim().charAt(0).toUpperCase()}
+              </Text>
+            </View>
+            <View style={{ flex: 1, gap: spacing[1], alignItems: 'flex-start' }}>
+              <Text variant="heading">{shop.name}</Text>
+              <Text variant="caption" tone="muted">
+                {shop.address}
+              </Text>
+              <Badge label={t(`shopStatus_${shop.status}`)} tone={shop.status === 'approved' ? 'profit' : shop.status === 'pending' ? 'gold' : 'loss'} />
+            </View>
+          </Card>
+        ) : null}
         {salesBlock}
 
         <View style={{ gap: spacing[3] }}>

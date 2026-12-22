@@ -14,6 +14,9 @@ import enM1 from './m1.en.json';
 // M2 (W4) texts, same idea: their own files.
 import arM2 from './m2.ar.json';
 import enM2 from './m2.en.json';
+// Month 1 UI polish texts (profile, settings, shop header).
+import arUi from './ui.ar.json';
+import enUi from './ui.en.json';
 
 export type Language = 'ar' | 'en';
 
@@ -62,8 +65,8 @@ async function initializeI18n() {
 
   await i18n.use(initReactI18next).init({
     resources: {
-      ar: { translation: { ...ar, ...arM1, ...arM2 } },
-      en: { translation: { ...en, ...enM1, ...enM2 } },
+      ar: { translation: { ...ar, ...arM1, ...arM2, ...arUi } },
+      en: { translation: { ...en, ...enM1, ...enM2, ...enUi } },
     },
     lng: startLanguage,
     fallbackLng: 'en',

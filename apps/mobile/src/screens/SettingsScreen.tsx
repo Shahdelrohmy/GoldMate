@@ -13,14 +13,18 @@ type SettingsScreenProps = {
   onDelete: () => void | Promise<void>
   onOpenProfile: () => void
   onOpenConsents: () => void
+  /** Shop accounts do not see the zakat settings (they are for individuals). */
+  isShop?: boolean
+  onSignOut: () => void | Promise<void>
 }
 
-export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOpenProfile, onOpenConsents }: SettingsScreenProps) {
+export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOpenProfile, onOpenConsents, isShop = false, onSignOut }: SettingsScreenProps) {
   const { t, language, setLanguage } = useLanguage()
   const { preference, setPreference } = useThemeContext()
   const { spacing } = useTheme()
   const [exported, setExported] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
 
   const field = (label: string, control: React.ReactNode) => (
     <View style={{ gap: spacing[2] }}>
@@ -57,26 +61,37 @@ export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOp
               options={[{ id: 'dark', label: t('themeDark') }, { id: 'light', label: t('themeLight') }, { id: 'system', label: t('themeSystem') }]}
             />,
           )}
-          {field(
-            t('jewelryZakat'),
-            <OptionChips
-              value={preferences.jewelryOpinion}
-              onChange={(jewelryOpinion) => onChange({ ...preferences, jewelryOpinion })}
-              options={[{ id: 'include', label: t('jewelryInclude') }, { id: 'exclude', label: t('jewelryExclude') }]}
-            />,
+          {isShop ? (
+            <Text variant="caption" tone="muted">
+              {t('settingsShopNote')}
+            </Text>
+          ) : (
+            <>
+              {field(
+                t('jewelryZakat'),
+                <OptionChips
+                  value={preferences.jewelryOpinion}
+                  onChange={(jewelryOpinion) => onChange({ ...preferences, jewelryOpinion })}
+                  options={[{ id: 'include', label: t('jewelryInclude') }, { id: 'exclude', label: t('jewelryExclude') }]}
+                />,
+              )}
+              <Text variant="caption" tone="muted">
+                {t('jewelryNote')}
+              </Text>
+            </>
           )}
-          <Text variant="caption" tone="muted">
-            {t('jewelryNote')}
-          </Text>
         </Card>
 
         <Card flat style={{ padding: spacing[4], gap: spacing[2] }}>
           <Text variant="heading">{t('notifications')}</Text>
           <ToggleRow label={t('alertPrices')} value={preferences.priceAlerts} onChange={(priceAlerts) => onChange({ ...preferences, priceAlerts })} />
-          <ToggleRow label={t('alertZakat')} value={preferences.zakatReminders} onChange={(zakatReminders) => onChange({ ...preferences, zakatReminders })} />
+          {isShop ? null : (
+            <ToggleRow label={t('alertZakat')} value={preferences.zakatReminders} onChange={(zakatReminders) => onChange({ ...preferences, zakatReminders })} />
+          )}
         </Card>
 
         <Button title={t('privacyTitle')} variant="outline" fullWidth onPress={onOpenConsents} />
+        <Button title={t('signOut')} variant="outline" fullWidth onPress={() => setSigningOut(true)} />
 
         <Button
           title={t('exportData')}
@@ -95,6 +110,18 @@ export function SettingsScreen({ preferences, onChange, onExport, onDelete, onOp
         <Button title={t('deleteAccount')} variant="danger" fullWidth onPress={() => setConfirming(true)} />
       </View>
 
+      <ConfirmDialog
+        visible={signingOut}
+        title={t('signOutConfirmTitle')}
+        message={t('signOutConfirmBody')}
+        cancelLabel={t('cancel')}
+        confirmLabel={t('signOut')}
+        onCancel={() => setSigningOut(false)}
+        onConfirm={() => {
+          setSigningOut(false)
+          void onSignOut()
+        }}
+      />
       <ConfirmDialog
         visible={confirming}
         title={t('deleteTitle')}

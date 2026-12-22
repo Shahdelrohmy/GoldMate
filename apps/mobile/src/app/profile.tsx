@@ -19,7 +19,7 @@ export default function ProfileRoute() {
       accountType={accountType}
       devMode={devMode}
       onSignOut={signOut}
-      shopRegistered={shop !== null}
+      shop={shop}
       onOpenShop={() => router.push('/shop')}
     />
   )

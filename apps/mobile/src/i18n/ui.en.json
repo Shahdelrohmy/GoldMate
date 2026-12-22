@@ -1,0 +1,15 @@
+{
+  "profileAccountSection": "Account details",
+  "profileShopSection": "My shop",
+  "profileShopStatus": "Status",
+  "profileShopPremium": "Premium",
+  "profileShopPremiumMissing": "Not set yet",
+  "profileOpenMyShop": "Open my shop",
+  "profileBecomeShop": "Own a gold shop?",
+  "profileBecomeShopBody": "Register it to publish live prices and a catalog. The Admin reviews your license first.",
+  "signOutConfirmTitle": "Sign out?",
+  "signOutConfirmBody": "You can sign in again any time.",
+  "settingsAccountSection": "Account",
+  "settingsShopNote": "Shop account: zakat settings are for individual accounts only.",
+  "myShopHeroSince": "Registered shop"
+}
