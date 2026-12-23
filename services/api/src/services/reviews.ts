@@ -63,9 +63,16 @@ export async function listShopReviews(
   userId: string,
 ) {
   const shop = await requireApprovedShop(shops, userId)
-  const rows = await reviews.list(shop.id)
+  const [rows, settings] = await Promise.all([
+    reviews.list(shop.id),
+    readRatingSettings(reviews),
+  ])
 
-  return rows.map((row) => toReview(row, userId))
+  return {
+    rating: bayesianRating(rows.map((row) => row.rating), settings),
+    reviews_count: rows.length,
+    reviews: rows.map((row) => toReview(row, userId)),
+  }
 }
 
 /** Reply to a review belonging to the authenticated shop. */

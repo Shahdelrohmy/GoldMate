@@ -103,9 +103,9 @@ describe('shop side: GET /shops/me/reviews', () => {
     await s.addReview(s.otherShop.id, CUSTOMER, 1, 'not mine')
     const res = await s.send('get', '/shops/me/reviews', 'shop')
     expect(res.status).toBe(200)
-    expect(res.body).toHaveLength(1)
-    expect(res.body[0].comment).toBe('great')
-    expect(res.body[0]).not.toHaveProperty('user_id')
+    expect(res.body.reviews).toHaveLength(1)
+    expect(res.body.reviews[0].comment).toBe('great')
+    expect(res.body.reviews[0]).not.toHaveProperty('user_id')
   })
   it('no token: 401', async () => {
     expect((await setup().send('get', '/shops/me/reviews', 'nobody')).status).toBe(401)
