@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getLatestPrice, postManualPrice, type PriceSnapshot } from '../api/goldPrices'
 import { ApiError } from '../lib/api'
+import { errorText, useFeedback } from '../components/feedbackContext'
 import { dateTime, egp } from '../lib/format'
 import { t } from '../strings'
 
 export function GoldPricesPage() {
+  const { toast, confirm } = useFeedback()
   const [snap, setSnap] = useState<PriceSnapshot | null>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -39,7 +41,7 @@ export function GoldPricesPage() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!valid) return
-    if (!window.confirm(t('confirmManualPrice'))) return
+    if (!(await confirm({ title: t('manualPriceTitle'), body: t('confirmManualPrice'), confirmLabel: t('saveManualPrice') }))) return
     setBusy(true)
     setMsg(undefined)
     try {
@@ -47,8 +49,10 @@ export function GoldPricesPage() {
       setOunce('')
       setRate('')
       setMsg({ ok: true, text: t('saved') })
-    } catch {
-      setMsg({ ok: false, text: t('saveFailed') })
+      toast('success', t('priceSaved'))
+    } catch (e) {
+      setMsg({ ok: false, text: errorText(e) })
+      toast('error', errorText(e))
     } finally {
       setBusy(false)
     }

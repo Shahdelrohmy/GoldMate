@@ -1,31 +1,78 @@
-/* Design tokens of the Admin web (AGENTS.md: no raw colors inside pages). Values follow the mobile gold theme in spirit. */
-:root {
-  --color-bg: #f6f5f2;
+/* Design tokens of the Admin web (AGENTS.md: no raw colors inside pages).
+   Values mirror the mobile theme (apps/mobile/src/theme.ts): dark + gold by default, light on request. */
+:root,
+:root[data-theme='dark'] {
+  --color-bg: #0d0d0f;
+  --color-surface: #17171a;
+  --color-surface-raised: #1d1d21;
+  --color-sidebar: #111113;
+  --color-sidebar-text: #f5f2e8;
+  --color-text: #f5f2e8;
+  --color-muted: #a09a88;
+  --color-border: #2a2a2f;
+  --color-gold: #d4af37;
+  --color-gold-strong: #f0d78c;
+  --color-on-gold: #17130a;
+  --color-danger: #d6564b;
+  --color-success: #3fa66b;
+  --color-warning: #e0a030;
+  --color-tint-gold: rgba(212, 175, 55, 0.14);
+  --color-tint-success: rgba(63, 166, 107, 0.16);
+  --color-tint-danger: rgba(214, 86, 75, 0.16);
+  --color-tint-warning: rgba(224, 160, 48, 0.16);
+  --color-overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --color-bg: #faf7f0;
   --color-surface: #ffffff;
-  --color-sidebar: #1f1b16;
-  --color-sidebar-text: #e9e4d8;
-  --color-text: #1d1a15;
-  --color-muted: #6b665c;
-  --color-border: #dcd8cd;
-  --color-gold: #b8891a;
-  --color-gold-strong: #8f6a10;
-  --color-on-gold: #ffffff;
+  --color-surface-raised: #fdfaf4;
+  --color-sidebar: #17130a;
+  --color-sidebar-text: #f5f2e8;
+  --color-text: #1a1a1a;
+  --color-muted: #6b6454;
+  --color-border: #e8e0cc;
+  --color-gold: #d4af37;
+  --color-gold-strong: #8a6a12;
+  --color-on-gold: #1a1a1a;
   --color-danger: #b42318;
   --color-success: #1a7f4b;
+  --color-warning: #a8670a;
+  --color-tint-gold: rgba(212, 175, 55, 0.18);
+  --color-tint-success: rgba(26, 127, 75, 0.12);
+  --color-tint-danger: rgba(180, 35, 24, 0.1);
+  --color-tint-warning: rgba(168, 103, 10, 0.12);
+  --color-overlay: rgba(20, 15, 5, 0.45);
+  --shadow: 0 8px 30px rgba(60, 45, 10, 0.18);
+  color-scheme: light;
+}
 
+:root {
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
-  --radius: 8px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-card: 16px;
   --font: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --sidebar-width: 240px;
+  --sidebar-width: 248px;
+  --topbar-height: 60px;
 }
 
 /* Chart colors for the dashboard */
 :root {
+  --chart-1: #d4af37;
+  --chart-2: #3fa66b;
+  --chart-3: #d6564b;
+  --chart-4: #8a8574;
+  --chart-5: #5b8fd1;
+}
+:root[data-theme='light'] {
   --chart-1: #b8891a;
   --chart-2: #1a7f4b;
   --chart-3: #b42318;

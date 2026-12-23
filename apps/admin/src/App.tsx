@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
+import { FeedbackProvider } from './components/feedback'
 import { AdminLayout } from './components/AdminLayout'
 import { RequireAdmin } from './components/RequireAdmin'
 import { DashboardPage } from './pages/DashboardPage'
@@ -12,6 +13,7 @@ import { ShopsPage } from './pages/ShopsPage'
 export default function App() {
   return (
     <AuthProvider>
+      <FeedbackProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -27,6 +29,7 @@ export default function App() {
           </Route>
         </Routes>
       </BrowserRouter>
+      </FeedbackProvider>
     </AuthProvider>
   )
 }

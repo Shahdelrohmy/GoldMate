@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRange, deleteRange, listRanges, updateRange, validateRange, type PriceRange, type PriceRangeInput } from '../api/priceRanges'
+import { errorText, useFeedback } from '../components/feedbackContext'
 import { dateTime } from '../lib/format'
 import { t } from '../strings'
 
@@ -89,6 +90,7 @@ function RangeForm({ initial, submitLabel, onSubmit, onCancel }: { initial: Draf
 }
 
 export function PriceRangesPage() {
+  const { toast, confirm } = useFeedback()
   const [ranges, setRanges] = useState<PriceRange[]>()
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -112,13 +114,15 @@ export function PriceRangesPage() {
   }, [attempt])
 
   async function remove(r: PriceRange) {
-    if (!window.confirm(t('confirmDeleteRange'))) return
+    if (!(await confirm({ title: t('delete'), body: t('confirmDeleteRange'), confirmLabel: t('delete'), danger: true }))) return
     setActionError(false)
     try {
       await deleteRange(r.id)
+      toast('success', t('rangeDeleted'))
       reload()
-    } catch {
+    } catch (e) {
       setActionError(true)
+      toast('error', errorText(e))
     }
   }
 
@@ -160,6 +164,7 @@ export function PriceRangesPage() {
                       onCancel={() => setEditing(undefined)}
                       onSubmit={async (input) => {
                         await updateRange(r.id, input)
+                        toast('success', t('rangeSaved'))
                         setEditing(undefined)
                         reload()
                       }}
@@ -199,6 +204,7 @@ export function PriceRangesPage() {
         submitLabel={t('addRange')}
         onSubmit={async (input) => {
           await createRange(input)
+          toast('success', t('rangeSaved'))
           reload()
         }}
       />

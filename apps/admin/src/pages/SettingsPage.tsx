@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { getSetting, saveSetting, SETTINGS, USE_MOCK_SETTINGS, type SettingDef } from '../api/settings'
+import { errorText, useFeedback } from '../components/feedbackContext'
 import { t } from '../strings'
 
 type RowStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 function SettingRow({ def, initial }: { def: SettingDef; initial: number }) {
+  const { toast } = useFeedback()
   const [text, setText] = useState(String(initial))
   const [status, setStatus] = useState<RowStatus>('idle')
   const value = Number(text)
@@ -17,8 +19,10 @@ function SettingRow({ def, initial }: { def: SettingDef; initial: number }) {
     try {
       await saveSetting(def.key, value)
       setStatus('saved')
-    } catch {
+      toast('success', t('settingSaved'))
+    } catch (e) {
       setStatus('error')
+      toast('error', errorText(e))
     }
   }
 
