@@ -34,3 +34,9 @@ export const rejectShop = (id: string, reason: string) =>
   apiFetch<AdminShop>(`/admin/shops/${id}/reject`, { method: 'POST', body: { reason } })
 
 export const MAX_REJECT_REASON = 500
+
+// Contract 1.11.0: an approved shop can be suspended (hidden from the Marketplace) and reinstated later.
+export const suspendShop = (id: string, reason: string) =>
+  apiFetch<AdminShop>(`/admin/shops/${id}/suspend`, { method: 'POST', body: { reason } })
+
+export const reinstateShop = (id: string) => apiFetch<AdminShop>(`/admin/shops/${id}/reinstate`, { method: 'POST' })

@@ -24,7 +24,7 @@ export function errorText(e: unknown): string {
   if (err?.status === 0) return t('errUnreachable')
   if (err?.status === 401) return t('errSession')
   if (err?.status === 403) return t('errForbidden')
-  if (err?.status === 409) return t('shopNotPending')
+  if (err?.status === 409) return t('errConflict')
   if (err?.status === 404) return t('errNotFound')
   return t('actionFailed')
 }

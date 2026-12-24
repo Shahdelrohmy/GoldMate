@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.10.0
+  version: 1.11.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -13,6 +13,7 @@ info:
     to /prices/latest, /prices/history, the Vault summary, the calculators, the price check and the zakat value, so they all agree. The
     response shapes do not change. The Spread is still applied after it, only to selling and break-even numbers.
     v1.9.0 (Month 1 UI, additions only): GET /admin/stats for the Admin dashboard.
+    v1.11.0 (additions only): admin moderation: suspend / reinstate a shop, GET /admin/users, /admin/invoices, /admin/reviews, DELETE /admin/reviews/{id}.
     v1.10.0 (MVP, additions only): photos for products and offers (image_path in, image_url out), several offers per shop
     (the lowest running premium wins), GET /marketplace/products, GET /marketplace/offers, q search on /marketplace/shops.
     v1.8.0 (W4, additions only): invoice product_id, shop offers, shop dashboard, reviews, /marketplace and new Admin settings.
@@ -830,6 +831,113 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         default: { $ref: "#/components/responses/Error" }
 
+  /admin/shops/{id}/suspend:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: "Admin only. Suspend an approved shop (hidden from the Marketplace until reinstated)"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "200":
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminShop" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/shops/{id}/reinstate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      summary: "Admin only. Reinstate a suspended shop"
+      responses:
+        "200":
+          description: The shop
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminShop" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /admin/users:
+    get:
+      summary: "Admin only. Users, newest first (email, role, language)"
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdminUser" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/invoices:
+    get:
+      summary: "Admin only. Invoices of all shops, newest first (no QR token)"
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdminInvoice" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/reviews:
+    get:
+      summary: "Admin only. Reviews of all shops, newest first"
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 200 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/AdminReview" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/reviews/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      summary: "Admin only. Delete an abusive review"
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
   /admin/settings/{key}:
     parameters:
       - name: key
@@ -1461,6 +1569,41 @@ components:
               day: { type: string, description: "Cairo calendar day, YYYY-MM-DD" }
               count: { type: integer }
               amount_piasters: { type: integer, format: int64 }
+
+    AdminUser:
+      type: object
+      required: [id, email, role, language, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, nullable: true }
+        role: { type: string, enum: [individual, shop, admin] }
+        language: { type: string, enum: [ar, en] }
+        created_at: { type: string, format: date-time }
+
+    AdminInvoice:
+      type: object
+      required: [id, shop, piece_type, karat, weight_g, price_piasters, created_at, used_at, status]
+      properties:
+        id: { type: string, format: uuid }
+        shop: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        piece_type: { type: string, enum: [coin, bar, jewelry] }
+        karat: { type: integer, enum: [24, 21, 18] }
+        weight_g: { type: number }
+        price_piasters: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+        used_at: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [redeemed, pending, expired] }
+
+    AdminReview:
+      type: object
+      required: [id, shop, rating, comment, reply, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        shop: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string, nullable: true }
+        reply: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
 
     AdminShop:
       allOf:

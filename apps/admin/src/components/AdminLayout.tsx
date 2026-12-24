@@ -8,6 +8,9 @@ import { t, type StringKey } from '../strings'
 const NAV: { to: string; label: StringKey }[] = [
   { to: '/dashboard', label: 'navDashboard' },
   { to: '/shops', label: 'navShops' },
+  { to: '/users', label: 'navUsers' },
+  { to: '/invoices', label: 'navInvoices' },
+  { to: '/reviews', label: 'navReviews' },
   { to: '/gold-prices', label: 'navPrices' },
   { to: '/price-ranges', label: 'navRanges' },
   { to: '/settings', label: 'navSettings' },

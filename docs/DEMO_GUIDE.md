@@ -103,5 +103,5 @@ GoldMate تطبيق لإدارة الذهب الاستثماري في مصر. ا
 - **Offers**: Catalog tab has an "Offers" card on top → add several offers at once; the lowest running premium is the shop's price.
 - **Shop first tab**: gold price chart (rising / falling) like the customer.
 - **Customer Marketplace** (Shops tab): Products / Offers / Shops, search, best sellers, offers now, photos.
-- **Admin**: new dark+gold dashboard; Approve / Reject (with reason) shops. Run `npm run seed:shops` once more to get 2 pending demo shops (`demo.pending1..2@goldmate.test`) to try it.
+- **Admin**: new dark+gold dashboard; Suspend / Reinstate shops, Users, Invoices and Reviews pages (delete an abusive review); Approve / Reject (with reason) shops. Run `npm run seed:shops` once more to get 2 pending demo shops (`demo.pending1..2@goldmate.test`) to try it.
 - Database: migration `20261224000000_shop_images_and_offers.sql` (already applied to the dev project; apply it to any other project).

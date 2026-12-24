@@ -6,6 +6,8 @@ import {
   listShops,
   MAX_REJECT_REASON,
   rejectShop,
+  reinstateShop,
+  suspendShop,
   SHOP_STATUSES,
   type AdminShop,
   type AdminShopDetail,
@@ -30,6 +32,7 @@ function ShopDetail({ id, onChanged, onClose }: { id: string; onChanged: () => v
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [rejecting, setRejecting] = useState(false)
+  const [suspending, setSuspending] = useState(false)
   const [reason, setReason] = useState('')
   const [attempt, setAttempt] = useState(0)
   const reload = () => setAttempt((n) => n + 1)
@@ -56,6 +59,7 @@ function ShopDetail({ id, onChanged, onClose }: { id: string; onChanged: () => v
       await run()
       toast('success', doneText)
       setRejecting(false)
+      setSuspending(false)
       setReason('')
       reload()
       onChanged()
@@ -80,6 +84,16 @@ function ShopDetail({ id, onChanged, onClose }: { id: string; onChanged: () => v
   async function onReject(s: AdminShopDetail, trimmed: string) {
     const ok = await confirm({ title: t('confirmRejectButton'), body: t('confirmReject', { name: s.name }), confirmLabel: t('confirmRejectButton'), danger: true })
     if (ok) void act(() => rejectShop(s.id, trimmed), t('rejectDone'))
+  }
+
+  async function onSuspend(s: AdminShopDetail, trimmed: string) {
+    const ok = await confirm({ title: t('suspend'), body: t('confirmSuspend', { name: s.name }), confirmLabel: t('confirmSuspendButton'), danger: true })
+    if (ok) void act(() => suspendShop(s.id, trimmed), t('suspendDone'))
+  }
+
+  async function onReinstate(s: AdminShopDetail) {
+    const ok = await confirm({ title: t('reinstate'), body: t('confirmReinstate', { name: s.name }), confirmLabel: t('reinstate') })
+    if (ok) void act(() => reinstateShop(s.id), t('reinstateDone'))
   }
 
   if (failed)
@@ -113,7 +127,7 @@ function ShopDetail({ id, onChanged, onClose }: { id: string; onChanged: () => v
         <dd>{dateTime(shop.created_at)}</dd>
         {shop.rejection_reason ? (
           <>
-            <dt>{t('shopRejectionReason')}</dt>
+            <dt>{shop.status === 'suspended' ? t('shopSuspendReason') : t('shopRejectionReason')}</dt>
             <dd>{shop.rejection_reason}</dd>
           </>
         ) : null}
@@ -161,6 +175,36 @@ function ShopDetail({ id, onChanged, onClose }: { id: string; onChanged: () => v
             </button>
           </div>
         )
+      ) : null}
+      {shop.status === 'approved' ? (
+        suspending ? (
+          <div className="field">
+            <label htmlFor="suspend-reason">{t('suspendReasonLabel')}</label>
+            <textarea id="suspend-reason" rows={3} maxLength={MAX_REJECT_REASON} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <span className="help">{t('rejectReasonHelp', { max: MAX_REJECT_REASON })}</span>
+            <div className="row">
+              <button className="btn danger" disabled={!reasonValid || busy} onClick={() => void onSuspend(shop, trimmed)}>
+                {t('confirmSuspendButton')}
+              </button>
+              <button className="btn secondary" disabled={busy} onClick={() => setSuspending(false)}>
+                {t('cancel')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="row">
+            <button className="btn secondary" disabled={busy} onClick={() => setSuspending(true)}>
+              {t('suspend')}
+            </button>
+          </div>
+        )
+      ) : null}
+      {shop.status === 'suspended' ? (
+        <div className="row">
+          <button className="btn" disabled={busy} onClick={() => void onReinstate(shop)}>
+            {t('reinstate')}
+          </button>
+        </div>
       ) : null}
       <p className="help">
         <button className="btn ghost small" onClick={onClose}>

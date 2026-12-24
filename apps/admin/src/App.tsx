@@ -8,6 +8,9 @@ import { GoldPricesPage } from './pages/GoldPricesPage'
 import { LoginPage } from './pages/LoginPage'
 import { PriceRangesPage } from './pages/PriceRangesPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { InvoicesPage } from './pages/InvoicesPage'
+import { ReviewsPage } from './pages/ReviewsPage'
+import { UsersPage } from './pages/UsersPage'
 import { ShopsPage } from './pages/ShopsPage'
 
 export default function App() {
@@ -22,6 +25,9 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/shops" element={<ShopsPage />} />
+              <Route path="/users" element={<UsersPage />} />
+              <Route path="/invoices" element={<InvoicesPage />} />
+              <Route path="/reviews" element={<ReviewsPage />} />
               <Route path="/price-ranges" element={<PriceRangesPage />} />
               <Route path="/gold-prices" element={<GoldPricesPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
