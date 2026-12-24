@@ -96,3 +96,12 @@ GoldMate تطبيق لإدارة الذهب الاستثماري في مصر. ا
 - [ ] مسحتي محل `check:w4` التجريبي.
 - [ ] `EXPO_PUBLIC_USE_MOCK=false` في `.env` الموبايل.
 - [ ] شاحن الفون وإنترنت ثابت (أو hotspot).
+
+## MVP additions (branch `mvp`)
+
+- **Photos**: a shop adds a photo to each product and offer (Catalog tab → product → "Add a photo"; offers screen). Photos live in the public bucket `shop-images`; customers see them in the Marketplace.
+- **Offers**: Catalog tab has an "Offers" card on top → add several offers at once; the lowest running premium is the shop's price.
+- **Shop first tab**: gold price chart (rising / falling) like the customer.
+- **Customer Marketplace** (Shops tab): Products / Offers / Shops, search, best sellers, offers now, photos.
+- **Admin**: new dark+gold dashboard; Approve / Reject (with reason) shops. Run `npm run seed:shops` once more to get 2 pending demo shops (`demo.pending1..2@goldmate.test`) to try it.
+- Database: migration `20261224000000_shop_images_and_offers.sql` (already applied to the dev project; apply it to any other project).

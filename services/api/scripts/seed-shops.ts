@@ -74,7 +74,19 @@ async function main(): Promise<void> {
     }
   }
 
-  console.log(`Done. shops: ${DEMO_SHOPS.length} | logins: demo.shop1..6@goldmate.test, demo.customer1..4@goldmate.test (password = SEED_DEMO_PASSWORD)`)
+  // Two shops waiting for the Admin, so approve / reject can be tried (they do not appear in the Marketplace).
+  for (const [n, name] of [['1', 'Demo Pending Gold 1'], ['2', 'Demo Pending Gold 2']] as const) {
+    const ownerId = await ensureUser(client, `demo.pending${n}@goldmate.test`, password)
+    const role = await client.from('profiles').update({ role: 'shop' }).eq('id', ownerId)
+    if (role.error) fail(`set shop role pending${n}`, role.error)
+    const pending = await client.from('shops').upsert(
+      { owner_id: ownerId, name, address: `${n} Demo Street, Cairo`, phone: '01000000000', license_path: DEMO_LICENSE_PATH, status: 'pending', rejection_reason: null },
+      { onConflict: 'owner_id' },
+    )
+    if (pending.error) fail(`save pending shop ${name}`, pending.error)
+  }
+
+  console.log(`Done. shops: ${DEMO_SHOPS.length} | logins: demo.shop1..6@goldmate.test, demo.customer1..4@goldmate.test, demo.pending1..2@goldmate.test = waiting for approval (password = SEED_DEMO_PASSWORD)`)
 }
 
 main().catch((err: unknown) => {
