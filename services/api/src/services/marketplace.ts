@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import type { MarketplaceRepo, PublicShopRow } from '../db/marketplace.js'
+import type { OfferRow } from '../db/offers.js'
 import type { ProductRow, ProductsRepo } from '../db/products.js'
 import { comparePremium, distanceKm, sortShops, type Location } from '../domain/marketplace.js'
-import { isOfferRunning, type Premium } from '../domain/offers.js'
+import { bestRunningOffer, isOfferRunning, type Premium } from '../domain/offers.js'
 import { bayesianRating } from '../domain/rating.js'
 import { effectivePremium, productPricePiasters, shopGramPrices } from '../domain/premium.js'
 import { AppError } from '../middleware/error.js'
@@ -37,6 +38,8 @@ const basePremium = (shop: PublicShopRow): Premium | null =>
     ? null
     : { type: shop.premium_type, value: shop.premium_value }
 
+const publicOffer = ({ image_path: _path, ...offer }: OfferRow) => ({ ...offer, active: true })
+
 type Wanted = { from: Location | null; piece?: { karat: 24 | 21 | 18; weightG: number } | undefined }
 
 /**
@@ -54,12 +57,18 @@ async function loadShops(deps: MarketplaceDeps, wanted: Wanted, now: Date) {
 
   const withPremium = rows.map((row) => {
     const base = basePremium(row)
-    const offer = offers.get(row.id) ?? null
-    const running = offer !== null && isOfferRunning(offer, base, now)
-    return { row, premium: effectivePremium(base, offer, now), activeOffer: running ? { ...offer, active: true } : null }
+    const shopOffers = offers.get(row.id) ?? []
+    const offer = bestRunningOffer(shopOffers, base, now)
+    return {
+      row,
+      premium: effectivePremium(base, offer, now),
+      base,
+      activeOffer: offer ? publicOffer(offer) : null,
+      runningOffers: shopOffers.filter((o) => isOfferRunning(o, base, now)),
+    }
   })
 
-  const shops = withPremium.map(({ row, premium, activeOffer }) => {
+  const shops = withPremium.map(({ row, premium, activeOffer, base: _base }) => {
     const sameType = withPremium.flatMap((s) => (premium && s.premium?.type === premium.type ? [s.premium.value] : []))
     const comparison = premium
       ? comparePremium(premium.value, sameType, tolerancePct, dealPct)
@@ -91,7 +100,7 @@ async function loadShops(deps: MarketplaceDeps, wanted: Wanted, now: Date) {
     }
   })
 
-  return { shops, price }
+  return { shops, price, withPremium }
 }
 
 const from = (q: LocationQuery): Location | null =>
@@ -102,7 +111,11 @@ export async function listShops(deps: MarketplaceDeps, query: ShopsQuery, now: D
     query.karat !== undefined && query.weight_g !== undefined
       ? { karat: query.karat, weightG: query.weight_g }
       : undefined
-  const { shops } = await loadShops(deps, { from: from(query), piece }, now)
+  const { shops: all } = await loadShops(deps, { from: from(query), piece }, now)
+  const needle = query.q?.toLocaleLowerCase()
+  const shops = needle
+    ? all.filter((s) => `${s.name} ${s.address}`.toLocaleLowerCase().includes(needle))
+    : all
   const listed = query.sort === 'lowest_premium' ? shops.filter((s) => s.premium?.type === query.premium_type) : shops
   return sortShops(listed, query.sort)
 }
@@ -136,7 +149,7 @@ export async function getShop(deps: MarketplaceDeps, shopId: string, query: Loca
 }
 
 function toProduct(
-  { id, name, piece_type, karat, weight_g }: ProductRow,
+  { id, name, piece_type, karat, weight_g, image_url }: ProductRow,
   premium: Premium | null,
   price: Awaited<ReturnType<typeof priceOrNull>>,
 ) {
@@ -146,6 +159,7 @@ function toProduct(
     piece_type,
     karat,
     weight_g,
+    image_url,
     price_piasters:
       premium && price ? productPricePiasters(weight_g, karat, price.gram_price_piasters['24'], premium) : null,
     is_estimate: true,
@@ -167,4 +181,88 @@ export async function getProduct(deps: MarketplaceDeps, productId: string, now: 
   const shop = shops.find((s) => s.id === row.tenant_id)
   if (!shop) throw notFound // the shop is not approved
   return { ...toProduct(row, shop.premium, price), shop }
+}
+
+// ---- Marketplace: products of all approved shops, best sellers and offers ----
+
+export type ProductsQuery = {
+  q?: string | undefined
+  sort: 'best_selling' | 'newest' | 'price_asc' | 'price_desc' | 'offers'
+  piece_type?: ProductRow['piece_type'] | undefined
+  karat?: 24 | 21 | 18 | undefined
+  limit: number
+}
+
+export async function listMarketplaceProducts(deps: MarketplaceDeps, query: ProductsQuery, now: Date = new Date()) {
+  const { shops, price, withPremium } = await loadShops(deps, { from: null }, now)
+  const shopIds = shops.map((s) => s.id)
+  const [rows, sales] = await Promise.all([deps.products.listMany(shopIds), deps.market.salesCounts(shopIds)])
+  const shopById = new Map(shops.map((s) => [s.id, s]))
+  const baseById = new Map(withPremium.map((w) => [w.row.id, w.base]))
+  const needle = query.q?.toLocaleLowerCase()
+
+  const cards = rows.flatMap((row) => {
+    const shop = shopById.get(row.tenant_id)
+    if (!shop) return []
+    if (query.piece_type && row.piece_type !== query.piece_type) return []
+    if (query.karat && row.karat !== query.karat) return []
+    if (needle && !`${row.name} ${shop.name}`.toLocaleLowerCase().includes(needle)) return []
+    const base = baseById.get(row.tenant_id) ?? null
+    const hasOffer = shop.active_offer !== null && base !== null
+    return [
+      {
+        ...toProduct(row, shop.premium, price),
+        created_at: row.created_at,
+        sales_count: sales.get(row.id) ?? 0,
+        shop: {
+          id: shop.id,
+          name: shop.name,
+          rating: shop.rating,
+          reviews_count: shop.reviews_count,
+          has_offer: hasOffer,
+          offer_title: shop.active_offer?.title ?? null,
+        },
+      },
+    ]
+  })
+
+  const priceOf = (c: { price_piasters: number | null }) => c.price_piasters
+  const byPrice = (dir: 1 | -1) => (a: (typeof cards)[number], b: (typeof cards)[number]) => {
+    const pa = priceOf(a)
+    const pb = priceOf(b)
+    if (pa === null && pb === null) return 0
+    if (pa === null) return 1
+    if (pb === null) return -1
+    return (pa - pb) * dir
+  }
+  const sorted = [...cards]
+  if (query.sort === 'best_selling') sorted.sort((a, b) => b.sales_count - a.sales_count || b.created_at.localeCompare(a.created_at))
+  else if (query.sort === 'newest') sorted.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  else if (query.sort === 'price_asc') sorted.sort(byPrice(1))
+  else if (query.sort === 'price_desc') sorted.sort(byPrice(-1))
+  else sorted.sort((a, b) => Number(b.shop.has_offer) - Number(a.shop.has_offer) || b.sales_count - a.sales_count)
+
+  return sorted.slice(0, query.limit).map(({ created_at: _createdAt, ...card }) => card)
+}
+
+/** Running offers of every approved shop, the biggest saving first. */
+export async function listMarketplaceOffers(deps: MarketplaceDeps, now: Date = new Date()) {
+  const { shops, withPremium } = await loadShops(deps, { from: null }, now)
+  const shopById = new Map(shops.map((s) => [s.id, s]))
+  return withPremium
+    .flatMap(({ row, base, runningOffers }) =>
+      runningOffers.map((offer) => ({
+        id: offer.id,
+        title: offer.title,
+        image_url: offer.image_url,
+        premium_type: offer.premium_type,
+        premium_value: offer.premium_value,
+        starts_at: offer.starts_at,
+        ends_at: offer.ends_at,
+        base_premium_value: base ? base.value : null,
+        discount_value: base ? Math.round((base.value - offer.premium_value) * 100) / 100 : null,
+        shop: { id: row.id, name: row.name, rating: shopById.get(row.id)?.rating ?? null },
+      })),
+    )
+    .sort((a, b) => (b.discount_value ?? 0) - (a.discount_value ?? 0) || a.ends_at.localeCompare(b.ends_at))
 }

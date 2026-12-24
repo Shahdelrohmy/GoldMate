@@ -51,7 +51,7 @@
   "offStart": "Start offer",
   "offErrName": "Enter an offer name (up to 120 characters)",
   "offErrLower": "The offer premium must be lower than your usual premium",
-  "offConflict": "An offer is already running, or your premium is not set.",
+  "offConflict": "Your premium is not set, or you reached the limit of 20 offers.",
   "offFailed": "The offer could not be started. Try again.",
   "offAction": "Offers",
   "offReviewsAction": "Reviews and replies",

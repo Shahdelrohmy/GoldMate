@@ -51,7 +51,7 @@
   "offStart": "ابدأ العرض",
   "offErrName": "اكتب اسم العرض (لحد 120 حرف)",
   "offErrLower": "Premium العرض لازم يكون أقل من الـ Premium المعتاد",
-  "offConflict": "فيه عرض شغال بالفعل، أو الـ Premium مش متحدد.",
+  "offConflict": "الـ Premium مش متحدد، أو وصلت للحد الأقصى من العروض (20).",
   "offFailed": "ماقدرناش نبدأ العرض. جرّب تاني.",
   "offAction": "العروض",
   "offReviewsAction": "التقييمات والردود",

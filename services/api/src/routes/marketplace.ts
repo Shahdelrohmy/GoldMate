@@ -1,8 +1,8 @@
 import { Router, type Request, type Response } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import type { TokenVerifier } from '../services/auth.js'
-import { getProduct, getShop, listDeals, listShopProducts, listShops, type MarketplaceDeps } from '../services/marketplace.js'
-import { locationQuery, shopsQuery } from '../services/marketplaceInput.js'
+import { getProduct, getShop, listDeals, listMarketplaceOffers, listMarketplaceProducts, listShopProducts, listShops, type MarketplaceDeps } from '../services/marketplace.js'
+import { locationQuery, productsQuery, shopsQuery } from '../services/marketplaceInput.js'
 
 // HTTP only. Any signed-in user may browse. The user's location is used for this answer only, never stored.
 export function marketplaceRouter(verify: TokenVerifier, deps: MarketplaceDeps): Router {
@@ -15,6 +15,14 @@ export function marketplaceRouter(verify: TokenVerifier, deps: MarketplaceDeps):
 
   router.get('/marketplace/deals', signedIn, async (req: Request, res: Response) => {
     res.json(await listDeals(deps, locationQuery.parse(req.query)))
+  })
+
+  router.get('/marketplace/products', signedIn, async (req: Request, res: Response) => {
+    res.json(await listMarketplaceProducts(deps, productsQuery.parse(req.query)))
+  })
+
+  router.get('/marketplace/offers', signedIn, async (_req: Request, res: Response) => {
+    res.json(await listMarketplaceOffers(deps))
   })
 
   router.get('/marketplace/shops/:id', signedIn, async (req: Request, res: Response) => {

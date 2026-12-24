@@ -1,5 +1,5 @@
 import { Linking, Pressable, View } from 'react-native'
-import { Badge, Button, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
+import { Badge, ProductImage, Button, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
 import type { MarketplaceShopDetail, ShopProduct } from '../api/marketplace'
 import { ErrorPanel } from '../features/market/ErrorPanel'
 import { gramsText, moneyFromPiasters, premiumText, shortDate, stars } from '../features/market/format'
@@ -131,11 +131,7 @@ export function MarketplaceShopScreen({ status, shop, products, productsStatus, 
             products.map((product) => (
               <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={product.name} onPress={() => onOpenProduct(product.id)}>
                 <Card flat style={{ padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
-                  <View
-                    style={{ width: layout.touchTarget, height: layout.touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.cardRaised }}
-                  >
-                    <Icon name={typeIcon[product.piece_type]} size={24} color={colors.goldSoft} />
-                  </View>
+                  <ProductImage uri={product.image_url} fallback={typeIcon[product.piece_type]} size={layout.touchTarget + spacing[3]} label={product.name} />
                   <View style={{ flex: 1, gap: spacing[1] }}>
                     <Text variant="body" weight="semibold">
                       {product.name}

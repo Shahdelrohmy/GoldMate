@@ -1,9 +1,9 @@
 import { View } from 'react-native'
-import { Card, Button, Screen, ScreenHeader, StatePanel, Text, UtilityActions } from '../components'
+import { Badge, Card, Button, OptionChips, PriceChart, Screen, ScreenHeader, StatePanel, Text, UtilityActions } from '../components'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
-import type { PriceBoard, ViewStatus } from '../types'
-import { formatNumber } from '../utils/format'
+import type { PriceBoard, PricesData, ViewStatus } from '../types'
+import { formatNumber, formatPercent } from '../utils/format'
 import { usePremiumLabel } from './PremiumForm'
 
 type PriceBoardScreenProps = {
@@ -18,18 +18,59 @@ type PriceBoardScreenProps = {
   onRefresh?: () => void
   onRetry?: () => void
   onSetPremium: () => void
+  /** The same gold price trend the customer sees on the first tab. Missing = the chart card is not shown. */
+  trend?: PricesData
+  range: '1W' | '1M' | '3M' | '1Y'
+  onRangeChange: (range: '1W' | '1M' | '3M' | '1Y') => void
 }
 
 /** The shop's own live prices: market price per karat and the shop price with its premium (F-19). */
-export function PriceBoardScreen({ status, data, errorKey, errorCode, premiumMissing, refreshing, onRefresh, onRetry, onSetPremium }: PriceBoardScreenProps) {
+export function PriceBoardScreen({ status, data, errorKey, errorCode, premiumMissing, refreshing, onRefresh, onRetry, onSetPremium, trend, range, onRangeChange }: PriceBoardScreenProps) {
   const { t, language } = useLanguage()
   const { spacing } = useTheme()
   const premiumLabel = usePremiumLabel()
   const ready = status === 'ready' && data
 
+  const trendCard = trend ? (
+    <Card flat style={{ padding: spacing[4] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[2] }}>
+        <Text variant="heading">{t('priceHistory')}</Text>
+        <OptionChips
+          variant="compact"
+          value={range}
+          onChange={onRangeChange}
+          options={[
+            { id: '1W' as const, label: t('range1w') },
+            { id: '1M' as const, label: t('range1m') },
+            { id: '3M' as const, label: t('range3m') },
+            { id: '1Y' as const, label: t('range1y') },
+          ]}
+        />
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginTop: spacing[4] }}>
+        <Text variant="heading">{t('money', { value: formatNumber(trend.karats.find((k) => k.karat === 24)?.pricePerGram ?? 0, language) })}</Text>
+        <Text variant="caption" tone="muted">
+          {t('karatLabel', { karat: formatNumber(24, language) })}
+        </Text>
+        <Badge label={formatPercent(trend.historyChangePct, language)} tone={trend.historyChangePct < 0 ? 'loss' : 'profit'} />
+      </View>
+      <Text variant="caption" tone={trend.historyChangePct < 0 ? 'loss' : 'profit'} style={{ marginTop: spacing[1] }}>
+        {trend.historyChangePct < 0 ? t('trendFalling') : t('trendRising')}
+      </Text>
+      <View style={{ marginTop: spacing[2] }}>
+        <PriceChart points={trend.history} accessibilityLabel={t('chartLabel')} />
+      </View>
+    </Card>
+  ) : null
+
   const content = () => {
     if (premiumMissing) {
-      return <StatePanel kind="empty" icon="prices" title={t('priceBoardNoPremiumTitle')} body={t('priceBoardNoPremiumBody')} actionLabel={t('priceBoardSetPremium')} onAction={onSetPremium} />
+      return (
+        <View style={{ gap: spacing[3] }}>
+          {trendCard}
+          <StatePanel kind="empty" icon="prices" title={t('priceBoardNoPremiumTitle')} body={t('priceBoardNoPremiumBody')} actionLabel={t('priceBoardSetPremium')} onAction={onSetPremium} />
+        </View>
+      )
     }
     if (status === 'loading') return <StatePanel kind="loading" title={t('loading')} />
     if (status === 'error') {
@@ -46,6 +87,7 @@ export function PriceBoardScreen({ status, data, errorKey, errorCode, premiumMis
     if (!ready) return <StatePanel kind="empty" icon="prices" title={t('noPricesTitle')} body={t('noEstimatesBody')} />
     return (
       <View style={{ gap: spacing[3] }}>
+        {trendCard}
         <Text variant="label" tone="muted">
           {t('priceBoardPremiumLine', { premium: premiumLabel(data.premium) })}
         </Text>

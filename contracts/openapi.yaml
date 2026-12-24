@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.9.0
+  version: 1.10.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -13,6 +13,8 @@ info:
     to /prices/latest, /prices/history, the Vault summary, the calculators, the price check and the zakat value, so they all agree. The
     response shapes do not change. The Spread is still applied after it, only to selling and break-even numbers.
     v1.9.0 (Month 1 UI, additions only): GET /admin/stats for the Admin dashboard.
+    v1.10.0 (MVP, additions only): photos for products and offers (image_path in, image_url out), several offers per shop
+    (the lowest running premium wins), GET /marketplace/products, GET /marketplace/offers, q search on /marketplace/shops.
     v1.8.0 (W4, additions only): invoice product_id, shop offers, shop dashboard, reviews, /marketplace and new Admin settings.
     A shop's EFFECTIVE premium is the value of its running offer, or its base premium. Price board, catalog and marketplace use it.
     Errors always look like { "error": { "code", "message" } }. Codes in use: validation_failed (400), invalid_json (400),
@@ -939,7 +941,7 @@ paths:
 
   /shops/me/offers:
     get:
-      summary: "My offer (approved shop). Empty list when there is none"
+      summary: "My offers (approved shop), newest first. Empty list when there is none"
       responses:
         "200":
           description: "OK"
@@ -951,7 +953,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
     post:
       summary: "Start a temporary offer (approved shop)"
-      description: "premium_value uses the shop premium type and must be LOWER than the base premium. 409 premium_not_set, or conflict while another offer is running."
+      description: "premium_value uses the shop premium type and must be LOWER than the base premium. Several offers can run at once (the lowest premium is used). 409 premium_not_set, or conflict at 20 offers."
       requestBody:
         required: true
         content:
@@ -1040,6 +1042,7 @@ paths:
         - { name: premium_type, in: query, required: false, schema: { type: string, enum: [per_piece, per_gram, percent] }, description: "Required when sort = lowest_premium" }
         - { name: karat, in: query, required: false, schema: { type: integer, enum: [24, 21, 18] }, description: "Required when sort = price_for_weight" }
         - { name: weight_g, in: query, required: false, schema: { type: number, minimum: 0.001 }, description: "Required when sort = price_for_weight" }
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 60 }, description: "Search in the shop name and address, ignoring case" }
       responses:
         "200":
           description: "OK"
@@ -1047,6 +1050,37 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/MarketplaceShop" } }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/products:
+    get:
+      summary: "Products of all approved shops (the Marketplace)"
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, minLength: 1, maxLength: 60 }, description: "Search in the product name and the shop name, ignoring case" }
+        - { name: sort, in: query, required: false, schema: { type: string, enum: [best_selling, newest, price_asc, price_desc, offers], default: best_selling }, description: "best_selling: most redeemed invoices first. offers: products of shops with a running offer first." }
+        - { name: piece_type, in: query, required: false, schema: { type: string, enum: [coin, bar, jewelry] } }
+        - { name: karat, in: query, required: false, schema: { type: integer, enum: [24, 21, 18] } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MarketplaceProductCard" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /marketplace/offers:
+    get:
+      summary: "Running offers of all approved shops, biggest saving first"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/MarketplaceOffer" } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
@@ -1463,6 +1497,7 @@ components:
         piece_type: { type: string, enum: [coin, bar, jewelry] }
         karat: { type: integer, enum: [24, 21, 18] }
         weight_g: { type: number, minimum: 0.001 }
+        image_path: { type: string, nullable: true, maxLength: 200, description: "Photo uploaded to the public bucket shop-images, path <your user id>/<file>.(jpg|jpeg|png|webp). null removes the photo. 400 for another user's folder." }
 
     ShopProduct:
       allOf:
@@ -1473,6 +1508,7 @@ components:
             id: { type: string, format: uuid }
             price_piasters: { type: integer, format: int64, nullable: true, description: "Live gold value + shop premium, computed on read. null without a price or a premium." }
             is_estimate: { type: boolean, example: true }
+            image_url: { type: string, nullable: true, description: "Public URL of the photo, null without a photo" }
 
     ShopInvoice:
       type: object
@@ -1517,6 +1553,7 @@ components:
         title: { type: string, minLength: 1, maxLength: 120 }
         premium_value: { type: number, minimum: 0 }
         ends_at: { type: string, format: date-time, description: "In the future" }
+        image_path: { type: string, nullable: true, maxLength: 200, description: "Photo in the public bucket shop-images, path <your user id>/<file>" }
 
     ShopOffer:
       allOf:
@@ -1528,6 +1565,7 @@ components:
             premium_type: { type: string, enum: [per_piece, per_gram, percent] }
             starts_at: { type: string, format: date-time }
             active: { type: boolean }
+            image_url: { type: string, nullable: true }
 
     ReviewInput:
       type: object
@@ -1588,6 +1626,51 @@ components:
           required: [price_board]
           properties:
             price_board: { type: object, nullable: true, allOf: [{ $ref: "#/components/schemas/PriceBoard" }] }
+
+    MarketplaceProductCard:
+      type: object
+      required: [id, name, piece_type, karat, weight_g, image_url, price_piasters, is_estimate, sales_count, shop]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        piece_type: { type: string, enum: [coin, bar, jewelry] }
+        karat: { type: integer, enum: [24, 21, 18] }
+        weight_g: { type: number }
+        image_url: { type: string, nullable: true }
+        price_piasters: { type: integer, format: int64, nullable: true }
+        is_estimate: { type: boolean, example: true }
+        sales_count: { type: integer, description: "How many times it was bought (redeemed invoices)" }
+        shop:
+          type: object
+          required: [id, name, rating, reviews_count, has_offer, offer_title]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            rating: { type: number, nullable: true }
+            reviews_count: { type: integer }
+            has_offer: { type: boolean }
+            offer_title: { type: string, nullable: true }
+
+    MarketplaceOffer:
+      type: object
+      required: [id, title, image_url, premium_type, premium_value, starts_at, ends_at, base_premium_value, discount_value, shop]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        image_url: { type: string, nullable: true }
+        premium_type: { type: string, enum: [per_piece, per_gram, percent] }
+        premium_value: { type: number }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        base_premium_value: { type: number, nullable: true }
+        discount_value: { type: number, nullable: true, description: "base premium minus the offer premium" }
+        shop:
+          type: object
+          required: [id, name, rating]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            rating: { type: number, nullable: true }
 
     MarketplaceProduct:
       allOf:

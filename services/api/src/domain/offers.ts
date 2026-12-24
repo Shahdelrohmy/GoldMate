@@ -13,3 +13,13 @@ export function isOfferRunning(offer: OfferWindow, base: Premium | null, now: Da
   const time = now.getTime()
   return Date.parse(offer.starts_at) <= time && time < Date.parse(offer.ends_at)
 }
+
+/** Of several offers, the running one with the lowest premium (the best price for the customer), or null. */
+export function bestRunningOffer<T extends OfferWindow>(offers: readonly T[], base: Premium | null, now: Date): T | null {
+  let best: T | null = null
+  for (const offer of offers) {
+    if (!isOfferRunning(offer, base, now)) continue
+    if (best === null || offer.premium_value < best.premium_value) best = offer
+  }
+  return best
+}

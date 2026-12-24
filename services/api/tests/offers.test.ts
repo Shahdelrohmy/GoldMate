@@ -23,19 +23,21 @@ const verifyToken: TokenVerifier = async (token) => {
 }
 
 function fakeOffersRepo() {
-  const rows = new Map<string, OfferRow>()
+  const rows = new Map<string, OfferRow[]>()
   const repo: OffersRepo = {
-    async find(tenantId) {
-      return rows.get(tenantId) ?? null
+    async list(tenantId) {
+      return [...(rows.get(tenantId) ?? [])]
     },
     async insert(tenantId, fields) {
-      if (rows.has(tenantId)) return null
-      const row = { ...fields, id: randomUUID() }
-      rows.set(tenantId, row)
+      const row: OfferRow = { ...fields, id: randomUUID(), image_url: fields.image_path ? `https://img.test/${fields.image_path}` : null }
+      rows.set(tenantId, [...(rows.get(tenantId) ?? []), row])
       return row
     },
     async remove(tenantId, id) {
-      return rows.get(tenantId)?.id === id && rows.delete(tenantId)
+      const list = rows.get(tenantId) ?? []
+      if (!list.some((o) => o.id === id)) return false
+      rows.set(tenantId, list.filter((o) => o.id !== id))
+      return true
     },
   }
   return { repo, rows }
@@ -72,7 +74,7 @@ describe('/shops/me/offers', () => {
   it.each([5000, 6000])('400 when the offer %i is not lower than the premium 5000', async (value) => {
     const { send, offers } = setup()
     expect((await send('post', '/shops/me/offers', 'shop', offer(value))).status).toBe(400)
-    expect(offers.rows.size).toBe(0)
+    expect([...offers.rows.values()].flat()).toHaveLength(0)
   })
 
   it('400 when ends_at is in the past', async () => {
@@ -88,23 +90,46 @@ describe('/shops/me/offers', () => {
     expect(res.body.error.code).toBe('premium_not_set')
   })
 
-  it('409 while another offer is running, and replaces a finished one', async () => {
+  it('a shop can run several offers at once', async () => {
+    const { send } = setup()
+    expect((await send('post', '/shops/me/offers', 'shop', offer())).status).toBe(201)
+    expect((await send('post', '/shops/me/offers', 'shop', offer(1000))).status).toBe(201)
+    const list = (await send('get', '/shops/me/offers')).body
+    expect(list).toHaveLength(2)
+    expect(list.every((o: { active: boolean }) => o.active)).toBe(true)
+  })
+
+  it('a finished offer shows active=false', async () => {
     const { send, offers, shop } = setup()
     await send('post', '/shops/me/offers', 'shop', offer())
-    expect((await send('post', '/shops/me/offers', 'shop', offer(1000))).status).toBe(409)
-
-    offers.rows.get(shop.id)!.ends_at = '2020-01-01T00:00:00Z'
+    offers.rows.get(shop.id)![0]!.ends_at = '2020-01-01T00:00:00Z'
     expect((await send('get', '/shops/me/offers')).body[0].active).toBe(false)
-    expect((await send('post', '/shops/me/offers', 'shop', offer(1000))).status).toBe(201)
+  })
+
+  it('409 at 20 live offers', async () => {
+    const { send } = setup()
+    for (let i = 0; i < 20; i++) expect((await send('post', '/shops/me/offers', 'shop', offer())).status).toBe(201)
+    expect((await send('post', '/shops/me/offers', 'shop', offer())).status).toBe(409)
+  })
+
+  it('accepts an image of the shop and rejects the path of someone else', async () => {
+    const { send } = setup()
+    const ok = await send('post', '/shops/me/offers', 'shop', { ...offer(), image_path: `${OWNER}/a1.jpg` })
+    expect(ok.status).toBe(201)
+    expect(ok.body.image_url).toContain(`${OWNER}/a1.jpg`)
+    expect(ok.body).not.toHaveProperty('image_path')
+    const bad = await send('post', '/shops/me/offers', 'shop', { ...offer(), image_path: `${OTHER_OWNER}/a1.jpg` })
+    expect(bad.status).toBe(400)
+    expect((await send('post', '/shops/me/offers', 'shop', { ...offer(), image_path: `${OWNER}/../x.jpg` })).status).toBe(400)
   })
 
   it('a shop cannot see or end another shop offer', async () => {
-    const { send, offers } = setup()
+    const { send, offers, shop } = setup()
     const { body } = await send('post', '/shops/me/offers', 'shop', offer())
 
     expect((await send('get', '/shops/me/offers', 'other')).body).toEqual([])
     expect((await send('delete', `/shops/me/offers/${body.id}`, 'other')).status).toBe(404)
-    expect(offers.rows.size).toBe(1)
+    expect(offers.rows.get(shop.id)).toHaveLength(1)
     expect((await send('delete', `/shops/me/offers/${body.id}`)).status).toBe(204)
     expect((await send('delete', '/shops/me/offers/not-an-id')).status).toBe(404)
   })
@@ -137,7 +162,7 @@ describe('isOfferRunning', () => {
 })
 
 describe('shop_offers table', () => {
-  it('has RLS, one offer per shop and no app writes', async () => {
+  it('has RLS, several offers per shop and no app writes', async () => {
     const db = new PGlite()
     const dir = new URL('../../../supabase/migrations/', import.meta.url)
     await db.exec(readFileSync(new URL('./rls/supabase-stub.sql', import.meta.url), 'utf8'))
@@ -156,7 +181,7 @@ describe('shop_offers table', () => {
         [rows[0]!.id],
       )
     await add()
-    await expect(add()).rejects.toThrow(/unique/)
+    await add() // several offers per shop are allowed
 
     const as = async (userId: string, sql: string) => {
       await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId])
@@ -167,7 +192,7 @@ describe('shop_offers table', () => {
         await db.exec('reset role')
       }
     }
-    expect(await as(OWNER, 'select title from public.shop_offers')).toEqual([{ title: 'T' }])
+    expect(await as(OWNER, 'select title from public.shop_offers')).toEqual([{ title: 'T' }, { title: 'T' }])
     expect(await as(CUSTOMER, 'select title from public.shop_offers')).toEqual([])
     await expect(as(OWNER, 'delete from public.shop_offers')).rejects.toThrow(/permission denied/)
     await db.close()

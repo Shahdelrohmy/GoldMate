@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { Badge, Card, Icon, Input, OptionChips, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type Option } from '../components'
 import type { MarketplaceShop, PremiumType } from '../api/marketplace'
@@ -34,6 +35,8 @@ type MarketplaceScreenProps = {
   onRefresh: () => void
   onRetry: () => void
   onOpenShop: (shop: MarketplaceShop) => void
+  /** Search box and segments, shown under the title. */
+  topSlot?: ReactNode
 }
 
 const sorts: MarketplaceSort[] = ['nearest', 'lowest_premium', 'price_for_weight', 'deals', 'rating', 'popular']
@@ -122,6 +125,7 @@ export function MarketplaceScreen(props: MarketplaceScreenProps) {
   return (
     <Screen onRefresh={props.onRefresh} refreshing={refreshing}>
       <ScreenHeader title={t('mktTitle')} subtitle={t('mktSubtitle')} actions={<UtilityActions />} />
+      {props.topSlot}
       <View style={{ gap: spacing[6] }}>
         {locationNote ? (
           <Text variant="caption" tone="muted">

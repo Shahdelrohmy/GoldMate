@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { createMyProduct, deleteMyProduct, getMyProducts, updateMyProduct } from '../api'
+import { shopPhotoPath } from '../features/photo/uploadShopPhoto'
 import { useAsyncData } from '../hooks/use-async-data'
 import { ProductFormScreen } from '../screens'
 import { goBack } from '../utils/navigation'
@@ -27,9 +28,11 @@ export default function ProductFormRoute() {
       existing={data ?? undefined}
       onBack={() => goBack(router)}
       onRetry={retry}
-      onSubmit={async (input) => {
-        if (id) await updateMyProduct(id, input)
-        else await createMyProduct(input)
+      onSubmit={async (input, photo) => {
+        const image_path = await shopPhotoPath(photo)
+        const body = image_path === undefined ? input : { ...input, image_path }
+        if (id) await updateMyProduct(id, body)
+        else await createMyProduct(body)
         goBack(router)
       }}
       onDelete={id ? async () => {

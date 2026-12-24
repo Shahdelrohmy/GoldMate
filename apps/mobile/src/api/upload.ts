@@ -1,7 +1,7 @@
 import { supabase } from '../lib/supabase'
 
-/** Private buckets: each user may only write inside their own folder (storage policies). */
-export type ImageBucket = 'invoices' | 'licenses'
+/** Buckets (shop-images is public: customers see the photos): each user may only write inside their own folder (storage policies). */
+export type ImageBucket = 'invoices' | 'licenses' | 'shop-images'
 
 /**
  * Uploads one photo as <user id>/<random name> and returns that path.

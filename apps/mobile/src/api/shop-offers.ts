@@ -5,11 +5,11 @@ import type { ReviewList, ShopOffer } from './marketplace'
 
 const id = (value: string) => encodeURIComponent(value)
 
-export type ShopOfferInput = { title: string; premium_value: number; ends_at: string }
+export type ShopOfferInput = { title: string; premium_value: number; ends_at: string; image_path?: string | null }
 
-/** My offers. An empty list means there is no running offer. */
+/** My offers (several can run at once). An empty list means there is no offer. */
 export const getMyOffers = () => apiFetch<ShopOffer[]>('/shops/me/offers')
-/** premium_value uses the shop premium type and must be LOWER than the base premium (money in whole piasters). 409 = no premium set, or an offer is already running. */
+/** premium_value uses the shop premium type and must be LOWER than the base premium (money in whole piasters). 409 = no premium set, or 20 offers already. */
 export const createMyOffer = (body: ShopOfferInput) => apiFetch<ShopOffer>('/shops/me/offers', { method: 'POST', body })
 export const endMyOffer = (offerId: string) => apiFetch<void>(`/shops/me/offers/${id(offerId)}`, { method: 'DELETE' })
 

@@ -1,11 +1,13 @@
 import { z } from 'zod'
 import type { ShopRow } from '../db/admin.js'
 import type { OffersRepo } from '../db/offers.js'
-import type { ProductRow, ProductsRepo } from '../db/products.js'
+import type { ProductFields, ProductRow, ProductsRepo } from '../db/products.js'
 import type { ShopsRepo } from '../db/shops.js'
+import { bestRunningOffer } from '../domain/offers.js'
 import { effectivePremium, productPricePiasters } from '../domain/premium.js'
 import { AppError } from '../middleware/error.js'
 import { requireApprovedShop } from './approvedShop.js'
+import { shopImagePath } from './imagePath.js'
 import { basePremium, type PriceReader } from './premium.js'
 
 // Shop catalog (F-21). Rules: /shops/me/products in contracts/openapi.yaml.
@@ -19,6 +21,7 @@ export const productSchema = z.object({
     .min(0.001, 'weight_g must be at least 0.001')
     .max(9_999_999, 'weight_g is too large') // numeric(10, 3)
     .refine((v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6, 'weight_g allows at most 3 decimals'),
+  image_path: z.string('image_path must be text').trim().min(1).max(200).nullable().optional(),
 })
 
 export const productUpdateSchema = productSchema
@@ -37,7 +40,8 @@ export type CatalogDeps = {
 
 /** Returns a function that adds the live price to a row. The price is null without a gold price or a premium. */
 async function pricer(deps: CatalogDeps, shop: ShopRow, now: Date) {
-  const premium = effectivePremium(basePremium(shop), await deps.offers.find(shop.id), now)
+  const base = basePremium(shop)
+  const premium = effectivePremium(base, bestRunningOffer(await deps.offers.list(shop.id), base, now), now)
   const price = premium
     ? await deps.readPrice().catch((err: unknown) => {
         if (err instanceof AppError && err.code === 'price_unavailable') return null
@@ -45,7 +49,7 @@ async function pricer(deps: CatalogDeps, shop: ShopRow, now: Date) {
       })
     : null
 
-  return (row: ProductRow) => ({
+  return ({ image_path: _path, ...row }: ProductRow) => ({
     ...row,
     price_piasters:
       premium && price
@@ -65,7 +69,7 @@ export async function listProducts(deps: CatalogDeps, userId: string, now: Date 
 
 export async function addProduct(deps: CatalogDeps, userId: string, input: ProductInput, now: Date = new Date()) {
   const shop = await requireApprovedShop(deps.shops, userId)
-  const row = await deps.products.insert(shop.id, input)
+  const row = await deps.products.insert(shop.id, { ...input, image_path: shopImagePath(userId, input.image_path) ?? null })
   return (await pricer(deps, shop, now))(row)
 }
 
@@ -77,9 +81,11 @@ export async function editProduct(
   now: Date = new Date(),
 ) {
   const shop = await requireApprovedShop(deps.shops, userId)
-  const row = z.guid().safeParse(productId).success
-    ? await deps.products.update(shop.id, productId, changes as Partial<ProductInput>)
-    : null
+  const { image_path, ...rest } = changes
+  const update: Partial<ProductFields> = { ...(rest as Partial<ProductFields>) }
+  const imagePath = shopImagePath(userId, image_path)
+  if (imagePath !== undefined) update.image_path = imagePath
+  const row = z.guid().safeParse(productId).success ? await deps.products.update(shop.id, productId, update) : null
   if (!row) throw notFound()
   return (await pricer(deps, shop, now))(row)
 }

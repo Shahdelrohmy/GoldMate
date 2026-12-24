@@ -26,19 +26,21 @@ const shop = (n: number, value: number | null, latitude: number | null = 30): Pu
 // per_gram premiums 4000, 5000, 6000: median 5000. Shop 4 has no premium and no location.
 const SHOPS = [shop(1, 6000, 30), shop(2, 5000, 30.1), shop(3, 4000, 30.2), shop(4, null, null)]
 
-function setup(options: { shops?: PublicShopRow[]; offers?: [string, OfferRow][]; noPrice?: boolean } = {}) {
-  const product = { id: PRODUCT, name: 'Coin', piece_type: 'coin' as const, karat: 21 as const, weight_g: 8 }
+function setup(options: { shops?: PublicShopRow[]; offers?: [string, OfferRow[]][]; noPrice?: boolean } = {}) {
+  const product = { id: PRODUCT, name: 'Coin', piece_type: 'coin' as const, karat: 21 as const, weight_g: 8, image_path: null, image_url: null }
   const app = createApp({
     verifyToken,
     marketplaceRepo: {
       approvedShops: async () => options.shops ?? SHOPS,
       offers: async () => new Map(options.offers ?? []),
+      salesCounts: async () => new Map(),
       ratings: async () => new Map(),
       findProduct: async (wanted) => (wanted === PRODUCT ? { ...product, tenant_id: id(1) } : null),
       readSetting: async (key) => (key === 'deal_threshold_pct' ? 10 : 5),
     },
     productsRepo: {
       list: async () => [product],
+      listMany: async () => [],
       insert: async () => product,
       update: async () => null,
       remove: async () => false,
@@ -118,8 +120,10 @@ describe('GET /marketplace/shops', () => {
       premium_value: 1000,
       starts_at: '2000-01-01T00:00:00Z',
       ends_at: '2100-01-01T00:00:00Z',
+      image_path: null,
+      image_url: null,
     }
-    const res = await setup({ offers: [[id(1), offer]] })('/shops?sort=price_for_weight&karat=21&weight_g=8')
+    const res = await setup({ offers: [[id(1), [offer]]] })('/shops?sort=price_for_weight&karat=21&weight_g=8')
 
     // 8 g of 21K = 4200000 of gold, plus 8 x premium per gram.
     expect(ids(res.body)).toEqual([id(1), id(3), id(2), id(4)])
@@ -187,6 +191,8 @@ describe('B7: price_for_weight compares final prices across premium types', () =
   const window = (premium_type: OfferRow['premium_type'], premium_value: number, ends_at: string): OfferRow => ({
     id: 'o',
     title: 'Offer',
+    image_path: null,
+    image_url: null,
     premium_type,
     premium_value,
     starts_at: '2000-01-01T00:00:00Z',
@@ -201,9 +207,9 @@ describe('B7: price_for_weight compares final prices across premium types', () =
       typed(3, 'per_gram', 5000), // finished offer 1000 is ignored: 4200000 + 8 x 5000 = 4240000
       typed(4, 'per_piece', 10_000), // 4200000 + 10000 = 4210000
     ]
-    const offers: [string, OfferRow][] = [
-      [id(2), window('percent', 1, '2100-01-01T00:00:00Z')],
-      [id(3), window('per_gram', 1000, '2026-12-01T00:00:00Z')],
+    const offers: [string, OfferRow[]][] = [
+      [id(2), [window('percent', 1, '2100-01-01T00:00:00Z')]],
+      [id(3), [window('per_gram', 1000, '2026-12-01T00:00:00Z')]],
     ]
     const res = await setup({ shops, offers })('/shops?sort=price_for_weight&karat=21&weight_g=8')
 

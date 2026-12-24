@@ -73,6 +73,7 @@ function fakeDeps(rows: PublicShopRow[], stars: Record<string, number[]>, extraS
   const market: MarketplaceRepo = {
     approvedShops: async () => rows,
     offers: async () => new Map(),
+    salesCounts: async () => new Map(),
     ratings: async (shopIds) => {
       asked.push(shopIds)
       const found = new Map<string, number[]>()

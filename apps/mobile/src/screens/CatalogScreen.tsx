@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
+import { Button, Card, Icon, ProductImage, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
 import type { ShopProduct } from '../api/marketplace'
 import { ErrorPanel } from '../features/market/ErrorPanel'
 import { gramsText, moneyFromPiasters } from '../features/market/format'
@@ -17,12 +17,15 @@ type CatalogScreenProps = {
   onRetry: () => void
   onAdd: () => void
   onOpen: (id: string) => void
+  /** Opens the offers screen (add, see and end offers). */
+  onOpenOffers: () => void
+  offersCount: number
 }
 
 const typeIcon: Record<ShopProduct['piece_type'], IconName> = { coin: 'coin', bar: 'bar', jewelry: 'jewelry' }
 
 // S1 (F-21): the shop's catalog. The price is computed by the API on every read (gold value + shop premium); it is never stored.
-export function CatalogScreen({ status, products, error, refreshing, onRefresh, onRetry, onAdd, onOpen }: CatalogScreenProps) {
+export function CatalogScreen({ status, products, error, refreshing, onRefresh, onRetry, onAdd, onOpen, onOpenOffers, offersCount }: CatalogScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius, layout, shadows } = useTheme()
   const typeLabel = { coin: t('coin'), bar: t('bar'), jewelry: t('jewelry') }
@@ -54,6 +57,16 @@ export function CatalogScreen({ status, products, error, refreshing, onRefresh, 
     >
       <ScreenHeader title={t('shopTabCatalog')} actions={<UtilityActions />} />
 
+      <Card flat style={{ padding: spacing[4], gap: spacing[2], marginBottom: spacing[3] }}>
+        <Text variant="body" weight="semibold">
+          {t('catOffersTitle')}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {offersCount > 0 ? t('catOffersCount', { count: offersCount }) : t('catOffersNone')}
+        </Text>
+        <Button title={t('catOffersAdd')} variant="outline" fullWidth onPress={onOpenOffers} />
+      </Card>
+
       {status === 'loading' ? (
         <StatePanel kind="loading" title={t('loading')} />
       ) : status === 'error' ? (
@@ -78,18 +91,7 @@ export function CatalogScreen({ status, products, error, refreshing, onRefresh, 
           {products.map((product) => (
             <Pressable key={product.id} accessibilityRole="button" accessibilityLabel={product.name} onPress={() => onOpen(product.id)}>
               <Card flat style={{ padding: spacing[4], flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
-                <View
-                  style={{
-                    width: layout.touchTarget,
-                    height: layout.touchTarget,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: radius.md,
-                    backgroundColor: colors.cardRaised,
-                  }}
-                >
-                  <Icon name={typeIcon[product.piece_type]} size={24} color={colors.goldSoft} />
-                </View>
+                <ProductImage uri={product.image_url} fallback={typeIcon[product.piece_type]} size={layout.touchTarget + spacing[3]} label={product.name} />
                 <View style={{ flex: 1, gap: spacing[1] }}>
                   <Text variant="body" weight="semibold">
                     {product.name}

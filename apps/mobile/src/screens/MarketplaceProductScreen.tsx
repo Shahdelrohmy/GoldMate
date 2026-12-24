@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native'
-import { Badge, Button, Card, Icon, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
+import { Badge, Button, Card, Icon, ProductImage, Screen, ScreenHeader, StatePanel, Text, UtilityActions, type IconName } from '../components'
 import type { MarketplaceProduct } from '../api/marketplace'
 import { ErrorPanel } from '../features/market/ErrorPanel'
 import { gramsText, moneyFromPiasters } from '../features/market/format'
@@ -44,10 +44,9 @@ export function MarketplaceProductScreen({ status, product, error, onBack, onRet
     <Screen>
       {header}
       <View style={{ gap: spacing[4] }}>
+        {product.image_url ? <ProductImage uri={product.image_url} fill height={240} label={product.name} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing[3] }}>
-          <View style={{ width: layout.touchTarget + spacing[2], height: layout.touchTarget + spacing[2], alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, backgroundColor: colors.cardRaised }}>
-            <Icon name={typeIcon[product.piece_type]} size={26} color={colors.goldSoft} />
-          </View>
+          <ProductImage uri={product.image_url} fallback={typeIcon[product.piece_type]} size={layout.touchTarget + spacing[2]} label={product.name} />
           <View style={{ flex: 1, gap: spacing[1] }}>
             <Text variant="heading">{product.name}</Text>
             <Text variant="caption" tone="muted">

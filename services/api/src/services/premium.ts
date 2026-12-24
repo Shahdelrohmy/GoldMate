@@ -1,3 +1,4 @@
+import { bestRunningOffer } from '../domain/offers.js'
 import { z } from 'zod'
 import type { ShopRow } from '../db/admin.js'
 import type { OffersRepo } from '../db/offers.js'
@@ -49,7 +50,7 @@ export async function getPriceBoard(
   if (!base) throw new AppError(409, 'premium_not_set', 'Set your premium to see the price board')
 
   const price = await readPrice()
-  const premium = effectivePremium(base, await offers.find(shop.id), now) ?? base
+  const premium = effectivePremium(base, bestRunningOffer(await offers.list(shop.id), base, now), now) ?? base
 
   return {
     fetched_at: price.fetched_at,

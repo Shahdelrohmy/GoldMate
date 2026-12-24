@@ -15,6 +15,7 @@ export type ShopOffer = {
   premium_type: PremiumType
   starts_at: string
   active: boolean
+  image_url?: string | null
 }
 
 export type PriceBoard = {
@@ -25,8 +26,35 @@ export type PriceBoard = {
   is_estimate: boolean
 }
 
-export type ShopProductInput = { name: string; piece_type: PieceType; karat: Karat; weight_g: number }
-export type ShopProduct = ShopProductInput & { id: string; price_piasters: number | null; is_estimate: boolean }
+/** image_path: file in the public bucket shop-images (<my user id>/<file>); null removes the photo; undefined keeps it. */
+export type ShopProductInput = { name: string; piece_type: PieceType; karat: Karat; weight_g: number; image_path?: string | null }
+export type ShopProduct = Omit<ShopProductInput, 'image_path'> & { id: string; price_piasters: number | null; is_estimate: boolean; image_url?: string | null }
+
+// MVP (contract 1.10.0): the Marketplace shows products and offers of all approved shops.
+export type MarketplaceProductCard = {
+  id: string
+  name: string
+  piece_type: PieceType
+  karat: Karat
+  weight_g: number
+  image_url: string | null
+  price_piasters: number | null
+  is_estimate: boolean
+  sales_count: number
+  shop: { id: string; name: string; rating: number | null; reviews_count: number; has_offer: boolean; offer_title: string | null }
+}
+export type MarketplaceOffer = {
+  id: string
+  title: string
+  image_url: string | null
+  premium_type: PremiumType
+  premium_value: number
+  starts_at: string
+  ends_at: string
+  base_premium_value: number | null
+  discount_value: number | null
+  shop: { id: string; name: string; rating: number | null }
+}
 
 export type ComparisonLabel = 'below' | 'at' | 'above' | 'not_enough_data'
 

@@ -131,14 +131,15 @@ describe('GET /shops/me/dashboard', () => {
       shopsRepo: fakeShopsRepo([mine, theirs]).repo,
       dashboardRepo: dashboard,
       productsRepo: {
-        async list() { return [{ id: P1, name: 'Coin 8g', piece_type: 'coin', karat: 21, weight_g: 8 }] },
+        async list() { return [{ id: P1, name: 'Coin 8g', piece_type: 'coin', karat: 21, weight_g: 8, image_path: null, image_url: null }] },
+        async listMany() { return [] },
         async insert() { throw new Error('unused') },
         async update() { return null },
         async remove() { return false },
       },
       offersRepo: {
-        async find() { return options.offer ?? null },
-        async insert() { return null },
+        async list() { return options.offer ? [options.offer] : [] },
+        async insert() { throw new Error('unused') },
         async remove() { return false },
       },
       reviewsRepo: {
@@ -166,7 +167,7 @@ describe('GET /shops/me/dashboard', () => {
   })
 
   it('shows a running offer and ignores a finished one', async () => {
-    const offer = (ends_at: string): OfferRow => ({ id: 'o', title: 'Weekend', premium_type: 'per_gram', premium_value: 3000, starts_at: '2000-01-01T00:00:00Z', ends_at })
+    const offer = (ends_at: string): OfferRow => ({ id: 'o', title: 'Weekend', premium_type: 'per_gram', premium_value: 3000, starts_at: '2000-01-01T00:00:00Z', ends_at, image_path: null, image_url: null })
     expect((await setup({ offer: offer('2999-01-01T00:00:00Z') }).get('shop')).body.active_offer).toMatchObject({ title: 'Weekend', active: true })
     expect((await setup({ offer: offer('2001-01-01T00:00:00Z') }).get('shop')).body.active_offer).toBeNull()
   })

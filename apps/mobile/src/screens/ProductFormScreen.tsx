@@ -3,6 +3,8 @@ import { View } from 'react-native'
 import { Button, ConfirmDialog, Input, OptionChips, Screen, ScreenHeader, StatePanel, Text, UtilityActions } from '../components'
 import type { ShopProduct, ShopProductInput } from '../api/marketplace'
 import { ErrorPanel } from '../features/market/ErrorPanel'
+import { PhotoField } from '../features/photo/PhotoField'
+import { usePhotoField } from '../features/photo/usePhotoField'
 import { useLanguage } from '../i18n'
 import { useTheme } from '../theme'
 import type { Karat, PieceType, ViewStatus } from '../types'
@@ -18,7 +20,8 @@ type ProductFormScreenProps = {
   existing?: ShopProduct
   onBack: () => void
   onRetry: () => void
-  onSubmit: (input: ShopProductInput) => Promise<void>
+  /** photo: undefined = unchanged, null = remove, data URL = new photo (the route uploads it). */
+  onSubmit: (input: ShopProductInput, photo: string | null | undefined) => Promise<void>
   onDelete?: () => Promise<void>
 }
 
@@ -34,6 +37,7 @@ export function ProductFormScreen({ status, error, existing, onBack, onRetry, on
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<'save' | 'delete' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const photo = usePhotoField(t('photoProductTitle'))
   const editing = existing !== undefined
   const err = (key?: string) => (key ? t(key) : undefined)
   const title = t(editing ? 'productFormEditTitle' : 'productFormAddTitle')
@@ -50,7 +54,7 @@ export function ProductFormScreen({ status, error, existing, onBack, onRetry, on
     setBusy(true)
     setFailed(null)
     try {
-      await onSubmit({ name: name.trim(), piece_type: type, karat: Number(karat) as Karat, weight_g: toNumber(weight) })
+      await onSubmit({ name: name.trim(), piece_type: type, karat: Number(karat) as Karat, weight_g: toNumber(weight) }, photo.value)
     } catch {
       setFailed('save')
       setBusy(false)
@@ -73,6 +77,8 @@ export function ProductFormScreen({ status, error, existing, onBack, onRetry, on
   return (
     <Screen>
       {header}
+      <PhotoField currentUrl={existing?.image_url} value={photo.value} onChoose={photo.choose} onRemove={photo.remove} disabled={busy} />
+
       <Input label={t('productName')} placeholder={t('productNamePlaceholder')} value={name} onChangeText={setName} maxLength={120} error={err(errors.name)} />
 
       <Text variant="label" style={{ marginBottom: spacing[2] }}>

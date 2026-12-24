@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Premium } from '../domain/offers.js'
+import { imageUrl } from './images.js'
 import type { OfferRow } from './offers.js'
 import type { ProductRow } from './products.js'
 
@@ -19,8 +20,10 @@ export type PublicShopRow = {
 
 export type MarketplaceRepo = {
   approvedShops(): Promise<PublicShopRow[]>
-  /** The offers of these shops, keyed by shop id. */
-  offers(shopIds: string[]): Promise<Map<string, OfferRow>>
+  /** The offers of these shops (several per shop), keyed by shop id. */
+  offers(shopIds: string[]): Promise<Map<string, OfferRow[]>>
+  /** How many times each product was bought (redeemed invoices), keyed by product id. */
+  salesCounts(shopIds: string[]): Promise<Map<string, number>>
   /** The product with its shop id, whatever the shop status is: the service checks it. */
   findProduct(id: string): Promise<(ProductRow & { tenant_id: string }) | null>
   /** Review stars of these shops, keyed by shop id. Stars only: no user ids and no comments. */
@@ -56,15 +59,36 @@ export function createMarketplaceRepo(client: SupabaseClient): MarketplaceRepo {
       if (shopIds.length === 0) return new Map()
       const { data, error } = await client
         .from('shop_offers')
-        .select('id, tenant_id, title, premium_type, premium_value, starts_at, ends_at')
+        .select('id, tenant_id, title, premium_type, premium_value, starts_at, ends_at, image_path')
         .in('tenant_id', shopIds)
+        .order('starts_at', { ascending: false })
       check('list marketplace offers', error)
-      return new Map(
-        ((data ?? []) as (OfferRow & { tenant_id: string })[]).map(({ tenant_id, ...offer }) => [
-          tenant_id,
-          { ...offer, premium_value: Number(offer.premium_value) },
-        ]),
-      )
+      const result = new Map<string, OfferRow[]>()
+      for (const { tenant_id, ...offer } of (data ?? []) as (Omit<OfferRow, 'image_url'> & { tenant_id: string })[]) {
+        const list = result.get(tenant_id) ?? []
+        list.push({ ...offer, premium_value: Number(offer.premium_value), image_url: imageUrl(client, offer.image_path) })
+        result.set(tenant_id, list)
+      }
+      return result
+    },
+
+    async salesCounts(shopIds) {
+      const result = new Map<string, number>()
+      if (shopIds.length === 0) return result
+      for (let start = 0; ; start += RATINGS_PAGE) {
+        const { data, error } = await client
+          .from('shop_invoices')
+          .select('id, product_id')
+          .in('tenant_id', shopIds)
+          .not('used_at', 'is', null)
+          .not('product_id', 'is', null)
+          .order('id')
+          .range(start, start + RATINGS_PAGE - 1)
+        check('count marketplace sales', error)
+        const rows = (data ?? []) as { product_id: string }[]
+        for (const row of rows) result.set(row.product_id, (result.get(row.product_id) ?? 0) + 1)
+        if (rows.length < RATINGS_PAGE) return result
+      }
     },
 
     /** Read page by page: Supabase returns at most 1000 rows per request. */
@@ -92,13 +116,13 @@ export function createMarketplaceRepo(client: SupabaseClient): MarketplaceRepo {
     async findProduct(id) {
       const { data, error } = await client
         .from('shop_products')
-        .select('id, tenant_id, name, piece_type, karat, weight_g')
+        .select('id, tenant_id, name, piece_type, karat, weight_g, image_path')
         .eq('id', id)
         .maybeSingle()
       check('read marketplace product', error)
       if (!data) return null
-      const row = data as ProductRow & { tenant_id: string }
-      return { ...row, weight_g: Number(row.weight_g) }
+      const row = data as Omit<ProductRow, 'image_url'> & { tenant_id: string }
+      return { ...row, weight_g: Number(row.weight_g), image_url: imageUrl(client, row.image_path) }
     },
 
     async readSetting(key) {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import request from 'supertest'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app.js'
-import type { ProductRow, ProductsRepo } from '../src/db/products.js'
+import type { ProductFields, ProductRow, ProductsRepo } from '../src/db/products.js'
 import { effectivePremium, productPricePiasters } from '../src/domain/premium.js'
 import { AppError } from '../src/middleware/error.js'
 import type { TokenVerifier } from '../src/services/auth.js'
@@ -23,15 +23,24 @@ const verifyToken: TokenVerifier = async (token) => {
 const coin = { name: 'Coin', piece_type: 'coin', karat: 21, weight_g: 8 } as const
 
 function fakeProductsRepo() {
-  const rows = new Map<string, ProductRow & { tenant: string }>()
-  const strip = ({ tenant: _tenant, ...row }: ProductRow & { tenant: string }): ProductRow => row
+  type Stored = ProductFields & { id: string; tenant: string }
+  const rows = new Map<string, Stored>()
+  const strip = ({ tenant: _tenant, ...row }: Stored): ProductRow => ({
+    ...row,
+    image_url: row.image_path ? `https://img.test/${row.image_path}` : null,
+  })
   const mine = (tenant: string, id: string) => (rows.get(id)?.tenant === tenant ? rows.get(id) : undefined)
   const repo: ProductsRepo = {
     async list(tenant) {
       return [...rows.values()].filter((r) => r.tenant === tenant).map(strip)
     },
+    async listMany(tenants) {
+      return [...rows.values()]
+        .filter((r) => tenants.includes(r.tenant))
+        .map((r) => ({ ...strip(r), tenant_id: r.tenant, created_at: '2026-12-01T00:00:00Z' }))
+    },
     async insert(tenant, fields) {
-      const row = { ...fields, id: randomUUID(), tenant }
+      const row: Stored = { ...fields, id: randomUUID(), tenant }
       rows.set(row.id, row)
       return strip(row)
     },
@@ -63,18 +72,20 @@ function setup(options: Options = {}) {
     shopsRepo: fakeShopsRepo([shop, shopRow(OTHER_OWNER, { status: 'approved' })]).repo,
     productsRepo: products.repo,
     offersRepo: {
-      find: async (tenant) =>
+      list: async (tenant) =>
         options.offer && tenant === shop.id
-          ? {
+          ? [{
+              image_path: null,
+              image_url: null,
               id: 'offer',
               title: 'Sale',
               premium_type: 'percent',
               premium_value: 1,
               starts_at: '2000-01-01T00:00:00Z',
               ends_at: '2100-01-01T00:00:00Z',
-            }
-          : null,
-      insert: async () => null,
+            }]
+          : [],
+      insert: async () => { throw new Error('unused') },
       remove: async () => false,
     },
     readPrice: async () => {
@@ -103,7 +114,7 @@ describe('/shops/me/products', () => {
     const created = await send('post', '', coin)
 
     expect(created.status).toBe(201)
-    expect(created.body).toEqual({ ...coin, id: created.body.id, price_piasters: 4_284_000, is_estimate: true })
+    expect(created.body).toEqual({ ...coin, image_url: null, id: created.body.id, price_piasters: 4_284_000, is_estimate: true })
     expect((await send('get')).body).toEqual([created.body])
   })
 
@@ -183,5 +194,18 @@ describe('B7: product price with the effective premium, 3 types x running / fini
     const premium = effectivePremium({ type, value: baseValue }, window, new Date('2026-12-17T10:00:00Z'))
     expect(premium).not.toBeNull()
     expect(productPricePiasters(8, 21, 600_000, premium!)).toBe(expected)
+  })
+})
+describe('product photos', () => {
+  it('stores image_path of the owner and returns image_url only', async () => {
+    const { send } = setup()
+    const res = await send('post', '', { ...coin, image_path: `${OWNER}/p1.webp` })
+    expect(res.status).toBe(201)
+    expect(res.body.image_url).toContain(`${OWNER}/p1.webp`)
+    expect(res.body).not.toHaveProperty('image_path')
+    expect((await send('post', '', { ...coin, image_path: `${OTHER_OWNER}/p1.webp` })).status).toBe(400)
+    const patched = await send('patch', `/${res.body.id}`, { image_path: null })
+    expect(patched.status).toBe(200)
+    expect(patched.body.image_url).toBeNull()
   })
 })

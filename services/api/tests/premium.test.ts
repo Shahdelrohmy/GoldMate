@@ -23,6 +23,8 @@ const market = { '24': 600_000, '21': 525_000, '18': 450_000 }
 const NOW = new Date('2026-12-17T10:00:00Z')
 const base: Premium = { type: 'per_gram', value: 5000 }
 const offer = (overrides: Partial<OfferRow> = {}): OfferRow => ({
+  image_path: null,
+  image_url: null,
   id: 'offer',
   title: 'Weekend',
   premium_type: 'per_gram',
@@ -45,8 +47,8 @@ function setup(options: Options = {}) {
     shopRow(OTHER_OWNER, { status: 'approved' }),
   ])
   const offersRepo: OffersRepo = {
-    find: async () => options.offer ?? null,
-    insert: async () => null,
+    list: async () => (options.offer ? [options.offer] : []),
+    insert: async () => { throw new Error('unused') },
     remove: async () => false,
   }
   const app = createApp({
