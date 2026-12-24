@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { ApiError } from '../lib/api'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { dateTime } from '../lib/format'
 import {
   approveShop,
@@ -12,61 +11,85 @@ import {
   type AdminShopDetail,
   type ShopStatus,
 } from '../api/shops'
+import { Drawer } from '../components/feedback'
+import { errorText, useFeedback } from '../components/feedbackContext'
 import { t, type StringKey } from '../strings'
 
 const statusLabel = (s: ShopStatus) => t(`status_${s}` as StringKey)
 
-function ShopDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
+function premiumText(p: AdminShop['premium']) {
+  if (!p) return t('premiumNone')
+  const kind = p.type === 'per_piece' ? t('premiumPerPiece') : p.type === 'per_gram' ? t('premiumPerGram') : t('premiumPercent')
+  return `${kind}: ${p.value}`
+}
+
+function ShopDetail({ id, onChanged, onClose }: { id: string; onChanged: () => void; onClose: () => void }) {
+  const { toast, confirm } = useFeedback()
   const [shop, setShop] = useState<AdminShopDetail>()
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
-
   const [attempt, setAttempt] = useState(0)
   const reload = () => setAttempt((n) => n + 1)
 
-  // The parent renders <ShopDetail key={id}>, so all state starts fresh for each shop.
   useEffect(() => {
     let cancelled = false
     getShop(id)
       .then((row) => {
         if (!cancelled) {
           setShop(row)
-          setFailed(false)
+          setFailed(undefined)
         }
       })
-      .catch(() => !cancelled && setFailed(true))
+      .catch((e) => !cancelled && setFailed(errorText(e)))
     return () => {
       cancelled = true
     }
   }, [id, attempt])
 
-  async function act(run: () => Promise<unknown>) {
+  async function act(run: () => Promise<unknown>, doneText: string) {
     setBusy(true)
     setError(undefined)
     try {
       await run()
+      toast('success', doneText)
       setRejecting(false)
       setReason('')
       reload()
       onChanged()
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 409 ? t('shopNotPending') : t('actionFailed'))
+      const text = errorText(e)
+      setError(text)
+      toast('error', text)
+      if ((e as { status?: number }).status === 409) {
+        reload()
+        onChanged()
+      }
     } finally {
       setBusy(false)
     }
   }
 
+  async function onApprove(s: AdminShopDetail) {
+    const ok = await confirm({ title: t('approve'), body: t('confirmApprove', { name: s.name }), confirmLabel: t('approve') })
+    if (ok) void act(() => approveShop(s.id), t('approveDone'))
+  }
+
+  async function onReject(s: AdminShopDetail, trimmed: string) {
+    const ok = await confirm({ title: t('confirmRejectButton'), body: t('confirmReject', { name: s.name }), confirmLabel: t('confirmRejectButton'), danger: true })
+    if (ok) void act(() => rejectShop(s.id, trimmed), t('rejectDone'))
+  }
+
   if (failed)
     return (
-      <div className="card">
-        <p className="error">{t('loadShopFailed')}</p>
+      <>
+        <p className="error">{failed}</p>
         <button className="btn" onClick={reload}>
           {t('retry')}
         </button>
-      </div>
+      </>
     )
   if (!shop) return <p className="muted">{t('loading')}</p>
 
@@ -75,19 +98,17 @@ function ShopDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const hasLocation = shop.latitude != null && shop.longitude != null
 
   return (
-    <div className="card">
-      <h2>{shop.name}</h2>
+    <>
+      <span className={`badge ${shop.status}`}>{statusLabel(shop.status)}</span>
       <dl className="details">
-        <dt>{t('colStatus')}</dt>
-        <dd>
-          <span className={`badge ${shop.status}`}>{statusLabel(shop.status)}</span>
-        </dd>
         <dt>{t('shopAddress')}</dt>
         <dd>{shop.address}</dd>
         <dt>{t('shopPhone')}</dt>
         <dd>{shop.phone}</dd>
         <dt>{t('shopLocation')}</dt>
         <dd>{hasLocation ? `${shop.latitude}, ${shop.longitude}` : t('shopNoLocation')}</dd>
+        <dt>{t('shopPremium')}</dt>
+        <dd>{premiumText(shop.premium)}</dd>
         <dt>{t('colCreated')}</dt>
         <dd>{dateTime(shop.created_at)}</dd>
         {shop.rejection_reason ? (
@@ -102,7 +123,12 @@ function ShopDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
       {shop.license_url ? (
         <>
           <img className="license" src={shop.license_url} alt={t('shopLicense')} />
-          <p className="help">{t('licenseExpires')}</p>
+          <p className="help">
+            <a className="link" href={shop.license_url} target="_blank" rel="noreferrer">
+              {t('viewLicenseFull')}
+            </a>{' '}
+            · {t('licenseExpires')}
+          </p>
         </>
       ) : (
         <p className="muted">{t('licenseMissing')}</p>
@@ -117,13 +143,7 @@ function ShopDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
             <textarea id="reject-reason" rows={3} maxLength={MAX_REJECT_REASON} value={reason} onChange={(e) => setReason(e.target.value)} />
             <span className="help">{t('rejectReasonHelp', { max: MAX_REJECT_REASON })}</span>
             <div className="row">
-              <button
-                className="btn danger"
-                disabled={!reasonValid || busy}
-                onClick={() => {
-                  if (window.confirm(t('confirmReject', { name: shop.name }))) void act(() => rejectShop(shop.id, trimmed))
-                }}
-              >
+              <button className="btn danger" disabled={!reasonValid || busy} onClick={() => void onReject(shop, trimmed)}>
                 {t('confirmRejectButton')}
               </button>
               <button className="btn secondary" disabled={busy} onClick={() => setRejecting(false)}>
@@ -133,13 +153,7 @@ function ShopDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
           </div>
         ) : (
           <div className="row">
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm(t('confirmApprove', { name: shop.name }))) void act(() => approveShop(shop.id))
-              }}
-            >
+            <button className="btn" disabled={busy} onClick={() => void onApprove(shop)}>
               {t('approve')}
             </button>
             <button className="btn secondary" disabled={busy} onClick={() => setRejecting(true)}>
@@ -148,85 +162,141 @@ function ShopDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
           </div>
         )
       ) : null}
-    </div>
+      <p className="help">
+        <button className="btn ghost small" onClick={onClose}>
+          {t('close')}
+        </button>
+      </p>
+    </>
   )
 }
 
 export function ShopsPage() {
-  const [filter, setFilter] = useState<ShopStatus | ''>('pending')
+  const [filter, setFilter] = useState<ShopStatus | ''>('')
+  const [query, setQuery] = useState('')
   const [shops, setShops] = useState<AdminShop[]>()
-  const [failed, setFailed] = useState(false)
-  const [selected, setSelected] = useState<string>()
+  const [failed, setFailed] = useState<string>()
+  const [selected, setSelected] = useState<AdminShop>()
   const [attempt, setAttempt] = useState(0)
+  const [initialTab, setInitialTab] = useState(true)
 
+  // One request loads every shop. Tabs, counts and search all work on this list, so they never disagree.
   useEffect(() => {
     let cancelled = false
-    listShops(filter || undefined)
+    listShops()
       .then((rows) => {
-        if (!cancelled) {
-          setShops(rows)
-          setFailed(false)
+        if (cancelled) return
+        setShops(rows)
+        setFailed(undefined)
+        // First load: open the "Pending" tab when something is waiting, otherwise show everything.
+        if (initialTab) {
+          setInitialTab(false)
+          if (rows.some((r) => r.status === 'pending')) setFilter('pending')
         }
       })
-      .catch(() => !cancelled && setFailed(true))
+      .catch((e) => !cancelled && setFailed(errorText(e)))
     return () => {
       cancelled = true
     }
-  }, [filter, attempt])
+  }, [attempt, initialTab])
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), [])
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: shops?.length ?? 0 }
+    for (const s of SHOP_STATUSES) c[s] = shops?.filter((x) => x.status === s).length ?? 0
+    return c
+  }, [shops])
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return (shops ?? [])
+      .filter((s) => (filter ? s.status === filter : true))
+      .filter((s) => !q || [s.name, s.address, s.phone].some((v) => v.toLowerCase().includes(q)))
+  }, [shops, filter, query])
 
   return (
     <>
       <h1>{t('navShops')}</h1>
-      <div className="row toolbar">
-        <label htmlFor="status-filter">{t('colStatus')}</label>
-        <select id="status-filter" value={filter} onChange={(e) => {
-            setFilter(e.target.value as ShopStatus | '')
-            setShops(undefined)
-          }}>
-          <option value="">{t('filterAll')}</option>
-          {SHOP_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {statusLabel(s)}
-            </option>
-          ))}
-        </select>
+      <p className="muted">{t('shopsIntro')}</p>
+
+      <div className="tabs">
+        <button className={filter === '' ? 'tab on' : 'tab'} onClick={() => setFilter('')}>
+          {t('tabAll')} <span className="tab-count">{counts.all}</span>
+        </button>
+        {SHOP_STATUSES.map((s) => (
+          <button key={s} className={filter === s ? 'tab on' : 'tab'} onClick={() => setFilter(s)}>
+            {statusLabel(s)} <span className="tab-count">{counts[s]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="toolbar">
+        <input className="search" type="search" placeholder={t('searchShops')} aria-label={t('searchShops')} value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       {failed ? (
         <div className="card">
-          <p className="error">{t('loadShopsFailed')}</p>
-          <button className="btn" onClick={() => setAttempt((n) => n + 1)}>
+          <p className="error">{failed}</p>
+          <button className="btn" onClick={reload}>
             {t('retry')}
           </button>
         </div>
       ) : !shops ? (
-        <p className="muted">{t('loading')}</p>
-      ) : shops.length === 0 ? (
-        <div className="card muted">{t('noShops')}</div>
+        <>
+          <div className="skeleton" />
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </>
+      ) : visible.length === 0 ? (
+        <div className="card empty">{t('noShops')}</div>
       ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th>{t('colName')}</th>
-              <th>{t('colStatus')}</th>
-              <th>{t('colCreated')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shops.map((s) => (
-              <tr key={s.id} className={s.id === selected ? 'selected' : undefined} onClick={() => setSelected(s.id)}>
-                <td>{s.name}</td>
-                <td>
-                  <span className={`badge ${s.status}`}>{statusLabel(s.status)}</span>
-                </td>
-                <td>{dateTime(s.created_at)}</td>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t('colName')}</th>
+                <th>{t('shopAddress')}</th>
+                <th>{t('shopPhone')}</th>
+                <th>{t('colStatus')}</th>
+                <th>{t('colCreated')}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((s) => (
+                <tr key={s.id} className="clickable" onClick={() => setSelected(s)}>
+                  <td>
+                    <strong>{s.name}</strong>
+                  </td>
+                  <td>{s.address}</td>
+                  <td>{s.phone}</td>
+                  <td>
+                    <span className={`badge ${s.status}`}>{statusLabel(s.status)}</span>
+                  </td>
+                  <td>{dateTime(s.created_at)}</td>
+                  <td>
+                    <button
+                      className={s.status === 'pending' ? 'btn small' : 'btn secondary small'}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setSelected(s)
+                      }}
+                    >
+                      {s.status === 'pending' ? t('review') : t('open')}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
-      {selected ? <ShopDetail key={selected} id={selected} onChanged={() => setAttempt((n) => n + 1)} /> : null}
+      {selected ? (
+        <Drawer title={selected.name} onClose={() => setSelected(undefined)}>
+          <ShopDetail key={selected.id} id={selected.id} onChanged={reload} onClose={() => setSelected(undefined)} />
+        </Drawer>
+      ) : null}
     </>
   )
 }
