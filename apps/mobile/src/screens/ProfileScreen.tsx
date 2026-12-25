@@ -15,10 +15,12 @@ type ProfileScreenProps = {
   onSignOut: () => void | Promise<void>
   shop: Shop | null
   onOpenShop: () => void
+  onOpenOrders: () => void
+  onOpenNotifications: () => void
 }
 
 // Profile for both account types. A customer sees an account card; a shop owner also sees the shop card (no customer-only parts).
-export function ProfileScreen({ onBack, name, email, accountType, devMode, onSignOut, shop, onOpenShop }: ProfileScreenProps) {
+export function ProfileScreen({ onBack, name, email, accountType, devMode, onSignOut, shop, onOpenShop, onOpenOrders, onOpenNotifications }: ProfileScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius, layout } = useTheme()
   const premiumLabel = usePremiumLabel()
@@ -114,6 +116,9 @@ export function ProfileScreen({ onBack, name, email, accountType, devMode, onSig
             <Button title={shop ? t('shopTitle') : t('shopRegister')} variant="outline" fullWidth onPress={onOpenShop} style={{ marginTop: spacing[2] }} />
           </Card>
         )}
+
+        <Button title={t('ntfTitle')} variant="outline" fullWidth onPress={onOpenNotifications} />
+        {isShop ? null : <Button title={t('ordMyTitle')} variant="outline" fullWidth onPress={onOpenOrders} />}
 
         <Button title={t('signOut')} variant="danger" fullWidth onPress={() => setConfirming(true)} />
       </View>

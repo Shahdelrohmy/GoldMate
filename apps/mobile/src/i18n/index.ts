@@ -17,6 +17,8 @@ import enM2 from './m2.en.json';
 // Month 1 UI polish texts (profile, settings, shop header).
 import arMvp from './mvp.ar.json';
 import enMvp from './mvp.en.json';
+import arOrders from './orders.ar.json';
+import enOrders from './orders.en.json';
 import arUi from './ui.ar.json';
 import enUi from './ui.en.json';
 
@@ -67,8 +69,8 @@ async function initializeI18n() {
 
   await i18n.use(initReactI18next).init({
     resources: {
-      ar: { translation: { ...ar, ...arM1, ...arM2, ...arUi, ...arMvp } },
-      en: { translation: { ...en, ...enM1, ...enM2, ...enUi, ...enMvp } },
+      ar: { translation: { ...ar, ...arM1, ...arM2, ...arUi, ...arMvp, ...arOrders } },
+      en: { translation: { ...en, ...enM1, ...enM2, ...enUi, ...enMvp, ...enOrders } },
     },
     lng: startLanguage,
     fallbackLng: 'en',

@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { resolveApiUrl } from './api-url'
 
 export const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK !== 'false'
-const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri)
+export const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, Constants.expoConfig?.hostUri)
 const TIMEOUT_MS = 10_000
 if (__DEV__) console.log(`GoldMate API: ${USE_MOCK ? 'mock data' : API_URL}`)
 

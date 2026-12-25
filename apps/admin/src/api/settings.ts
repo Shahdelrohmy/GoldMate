@@ -17,6 +17,9 @@ export type SettingKey =
   | 'rating_prior_mean'
   | 'rating_prior_weight'
   | 'low_star_weight'
+  | 'price_lock_minutes'
+  | 'alert_z_threshold'
+  | 'alert_daily_cap'
 
 export type SettingDef = {
   key: SettingKey
@@ -38,6 +41,10 @@ export const SETTINGS: SettingDef[] = [
   { key: 'rating_prior_mean', label: 'priorMeanLabel', help: 'priorMeanHelp', isValid: (v) => v >= 1 && v <= 5 },
   { key: 'rating_prior_weight', label: 'priorWeightLabel', help: 'priorWeightHelp', isValid: (v) => v >= 1 && v <= 1000 },
   { key: 'low_star_weight', label: 'lowStarLabel', help: 'lowStarHelp', isValid: (v) => v >= 1 && v <= 10 },
+  // MVP keys (orders and notifications).
+  { key: 'price_lock_minutes', label: 'priceLockLabel', help: 'priceLockHelp', isValid: (v) => Number.isInteger(v) && v >= 1 && v <= 60 },
+  { key: 'alert_z_threshold', label: 'alertZLabel', help: 'alertZHelp', isValid: (v) => v >= 0.5 && v <= 10 },
+  { key: 'alert_daily_cap', label: 'alertCapLabel', help: 'alertCapHelp', isValid: (v) => Number.isInteger(v) && v >= 1 && v <= 20 },
 ]
 
 // Mock values: nisab and rate are the seed values of the migration; the spread is the mobile mock value; premium 0 = none.
@@ -52,6 +59,9 @@ const mockStore: Record<SettingKey, number> = {
   rating_prior_mean: 3.5,
   rating_prior_weight: 5,
   low_star_weight: 2,
+  price_lock_minutes: 10,
+  alert_z_threshold: 2,
+  alert_daily_cap: 3,
 }
 
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))

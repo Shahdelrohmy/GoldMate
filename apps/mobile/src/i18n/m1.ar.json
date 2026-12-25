@@ -19,7 +19,7 @@
   "errProductWeight": "أدخل وزناً أكبر من 0 (حتى 3 خانات عشرية)",
   "productPriceNotSet": "السعر غير متاح",
   "ordersEmptyTitle": "لا توجد طلبات بعد",
-  "ordersEmptyBody": "ستظهر الطلبات هنا عند توفر الشراء من التطبيق.",
+  "ordersEmptyBody": "الطلبات المدفوعة من التطبيق ومن صفحة محلك بتظهر هنا.",
   "orderStatus_new": "جديد",
   "orderStatus_confirmed": "مؤكد",
   "orderStatus_ready": "جاهز",

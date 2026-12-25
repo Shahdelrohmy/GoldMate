@@ -45,8 +45,10 @@ GoldMate تطبيق لإدارة الذهب الاستثماري في مصر. ا
 ## 4. اللي لسه ما اتعملش (قولي بصراحة)
 حسب الخطة، ده الشغل اللي جاي ومش موجود في الريبو دلوقتي:
 - موديولات الـ AI (قراءة الفاتورة، الـ Goal Agent، المشاعر، Monte Carlo): ده الشهر التاني.
-- الطلبات والدفع التجريبي وPrice Lock (F-22)، والـ Activity Score (F-25)، والاشتراكات التجريبية (F-06): الشهر التالت.
-- الـ Marketplace شغّال بلا دفع، العميل بيشوف ويقارن ويقيّم.
+- الـ Activity Score (F-25) والاشتراكات التجريبية (F-06): مش موجودين لسه.
+- موديولات الـ AI التانية (AI-01 و03 و04 و05 و06) مش موجودة. اللي موجود من الـ AI هو AI-02 فقط (إشعارات ذكية).
+- الدفع تجريبي (Sandbox) بس: مفيش فلوس حقيقية.
+- الإشعارات جوّه التطبيق بس (مفيش push خارج التطبيق).
 - ⚠️ نطاقات الأسعار (Price ranges) الحقيقية لازم تتدخل من بيانات محلات حقيقية.
 
 ## 5. سيناريو عرض (10 دقايق)
@@ -105,3 +107,13 @@ GoldMate تطبيق لإدارة الذهب الاستثماري في مصر. ا
 - **Customer Marketplace** (Shops tab): Products / Offers / Shops, search, best sellers, offers now, photos.
 - **Admin**: new dark+gold dashboard; Suspend / Reinstate shops, Users, Invoices and Reviews pages (delete an abusive review); Approve / Reject (with reason) shops. Run `npm run seed:shops` once more to get 2 pending demo shops (`demo.pending1..2@goldmate.test`) to try it.
 - Database: migration `20261224000000_shop_images_and_offers.sql` (already applied to the dev project; apply it to any other project).
+
+## F-22 Orders, shop web page, AI-02 notifications (branch `mvp`)
+
+- **Order flow (customer)**: Shops tab → product → "Order now" → the price is locked (setting `price_lock_minutes`, default 10) → "Pay with test card". "Try a declined test card" shows a refused payment (the order stays, retry works). After success the piece is in the Vault as Shop-Verified and a Digital Invoice exists. Profile → "My orders".
+- **Shop side**: Orders tab → paid orders → "Mark ready for pickup" → "Mark handed over". Pickup only, no delivery.
+- **Shop web page (SaaS idea)**: My shop tab → "Your shop page" shows a link + QR. Customers open it in any browser, see the products, and order as a guest (name + phone) with the test card. The guest's name and phone show only in the shop's Orders tab. A guest order is a sale for the shop but has no Vault (no account). *This is the team's idea from chat; it is not written in the Brief.*
+- **AI-02 smart notifications**: Profile → Notifications. When the 24K gram price makes an unusual daily move (Z-score above `alert_z_threshold`, default 2) and the user has gold in the Vault, one alert with the money impact on their gold is stored (max `alert_daily_cap` per day, default 3). It is anomaly detection on PAST prices, not a prediction, not buy/sell advice. The check runs when the user opens the inbox. Order status changes also create a notification.
+- Settings in Admin → Settings: `price_lock_minutes`, `alert_z_threshold`, `alert_daily_cap`.
+- Database: migration `20261225000000_orders_and_notifications.sql` (already applied to the dev project). Contract 1.12.0.
+- Limits to say honestly: payment is a sandbox; the public page's rate limiter lives in one server process; mobile screens were type-checked but not run on a device in my sandbox.

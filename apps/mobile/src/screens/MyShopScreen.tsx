@@ -25,13 +25,15 @@ type MyShopScreenProps = {
   onOpenReviews?: () => void
   /** S4 (M2): the premium form. Shown only for an approved shop. */
   premiumSection?: ReactNode
+  /** The shop's web page link and QR. Approved shop only. */
+  shareSection?: ReactNode
 }
 
 type Period = 'today' | 'month' | 'all_time'
 
 // S7: the "My shop" tab. Sales on top (what was sold), then my products, then the shop details.
 // A sale = an invoice a customer redeemed by scanning the QR. No customer identity is shown.
-export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRefresh, onRetry, onOpenCatalog, onOpenShopDetails, onOpenSettings, onOpenOffers, onOpenReviews, premiumSection }: MyShopScreenProps) {
+export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRefresh, onRetry, onOpenCatalog, onOpenShopDetails, onOpenSettings, onOpenOffers, onOpenReviews, premiumSection, shareSection }: MyShopScreenProps) {
   const { t, language } = useLanguage()
   const { spacing, colors, radius } = useTheme()
   const [period, setPeriod] = useState<Period>('today')
@@ -208,6 +210,7 @@ export function MyShopScreen({ shop, status, dashboard, error, refreshing, onRef
               </Text>
             </Card>
           ) : null}
+          {shareSection}
           {premiumSection}
           {onOpenOffers ? <Button title={t('offAction')} variant="outline" fullWidth onPress={onOpenOffers} /> : null}
           {onOpenReviews ? <Button title={t('offReviewsAction')} variant="outline" fullWidth onPress={onOpenReviews} /> : null}

@@ -61,6 +61,9 @@ function Routes() {
         <Stack.Screen name="scan-invoice" />
         <Stack.Screen name="marketplace/shop/[id]" />
         <Stack.Screen name="marketplace/product/[id]" />
+        <Stack.Screen name="order/[id]" />
+        <Stack.Screen name="my-orders" />
+        <Stack.Screen name="notifications" />
         <Stack.Screen name="making-charges" />
         <Stack.Screen name="buy-sell" />
         <Stack.Screen name="break-even" />

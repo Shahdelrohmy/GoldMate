@@ -96,6 +96,12 @@ const en = {
   // A4: marketplace, QR and rating settings (contract 1.8.0)
   qrTtlLabel: 'QR invoice lifetime',
   qrTtlHelp: 'Minutes a shop invoice QR stays valid. Whole number from 1 to 60.',
+  priceLockLabel: 'Price Lock (minutes)',
+  priceLockHelp: 'How long the price of a new order stays locked while the customer pays. Whole minutes, 1 to 60.',
+  alertZLabel: 'Alert sensitivity (Z-score)',
+  alertZHelp: 'A price move triggers a notification when its Z-score is above this. Lower = more alerts. From 0.5 to 10.',
+  alertCapLabel: 'Notifications per user per day',
+  alertCapHelp: 'The most notifications one user receives in a day. Whole number, 1 to 20.',
   dealLabel: 'Strong Deal threshold',
   dealHelp: 'A shop is a Strong Deal when its premium is below the median by more than this percent. From 0 to 100.',
   toleranceLabel: 'Label tolerance',

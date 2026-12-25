@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { getMyDashboard, setShopPremium } from '../../api'
 import { useAuth } from '../../features/auth/AuthProvider'
+import { ShareStorefront } from '../../features/shop/ShareStorefront'
 import { useShop } from '../../features/shop/ShopProvider'
 import { useAsyncData } from '../../hooks/use-async-data'
 import { useRefreshOnFocus } from '../../hooks/use-refresh-on-focus'
@@ -28,6 +29,7 @@ export default function ShopAccountRoute() {
       onOpenSettings={() => router.push('/account-settings')}
       onOpenOffers={shop?.status === 'approved' ? () => router.push('/shop-offers') : undefined}
       onOpenReviews={shop?.status === 'approved' ? () => router.push('/shop-reviews') : undefined}
+      shareSection={shop?.status === 'approved' && shop.id ? <ShareStorefront shopId={shop.id} /> : null}
       premiumSection={
         shop?.status === 'approved' ? <PremiumForm current={shop.premium} onSave={async (premium) => setShop(await setShopPremium(ownerKey, premium))} /> : null
       }

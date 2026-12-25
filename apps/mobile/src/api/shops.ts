@@ -19,6 +19,7 @@ const fromDtoPremium = (premium: ShopDto['premium']): ShopPremium | null =>
 const toDtoPremium = (premium: ShopPremium) => ({ type: premium.type, value: premium.type === 'percent' ? premium.value : toPiasters(premium.value) })
 
 const toShop = (dto: ShopDto): Shop => ({
+  id: dto.id,
   status: dto.status,
   name: dto.name,
   address: dto.address,

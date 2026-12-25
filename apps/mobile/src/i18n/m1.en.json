@@ -19,7 +19,7 @@
   "errProductWeight": "Enter a weight above 0 (up to 3 decimals)",
   "productPriceNotSet": "Price not available",
   "ordersEmptyTitle": "No orders yet",
-  "ordersEmptyBody": "Online orders will appear here when purchase is available.",
+  "ordersEmptyBody": "Paid orders from the app and from your shop page appear here.",
   "orderStatus_new": "New",
   "orderStatus_confirmed": "Confirmed",
   "orderStatus_ready": "Ready",

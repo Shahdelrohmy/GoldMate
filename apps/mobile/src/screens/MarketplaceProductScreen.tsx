@@ -15,13 +15,17 @@ type MarketplaceProductScreenProps = {
   onBack: () => void
   onRetry: () => void
   onOpenShop: (shopId: string) => void
+  /** F-22: creates the order (the price is locked) and opens it. */
+  onOrder: () => void
+  ordering: boolean
+  orderError?: string
 }
 
 const typeIcon: Record<MarketplaceProduct['piece_type'], IconName> = { coin: 'coin', bar: 'bar', jewelry: 'jewelry' }
 
 // M-2: one product with its live price. The price comes from the API (gold value + the shop's effective premium), never stored.
-// Buying online arrives with F-22, so the Order button is shown but locked.
-export function MarketplaceProductScreen({ status, product, error, onBack, onRetry, onOpenShop }: MarketplaceProductScreenProps) {
+// F-22: Order locks the price for a few minutes, then the customer pays with the sandbox gateway (no real money).
+export function MarketplaceProductScreen({ status, product, error, onBack, onRetry, onOpenShop, onOrder, ordering, orderError }: MarketplaceProductScreenProps) {
   const { t, language } = useLanguage()
   const { colors, spacing, radius, layout } = useTheme()
   const header = <ScreenHeader title={t('mktProductTitle')} onBack={onBack} backLabel={t('back')} actions={<UtilityActions />} />
@@ -88,7 +92,8 @@ export function MarketplaceProductScreen({ status, product, error, onBack, onRet
         <Text variant="label" tone="muted">
           {t('mktPickupOnly')}
         </Text>
-        <Button title={t('mktOrderSoon')} fullWidth disabled />
+        {orderError ? <Text variant="label" tone="loss">{orderError}</Text> : null}
+        <Button title={t('mktOrderNow')} fullWidth loading={ordering} disabled={ordering || product.price_piasters === null} onPress={onOrder} />
       </View>
     </Screen>
   )

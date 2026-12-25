@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: GoldMate API
-  version: 1.11.0
+  version: 1.12.0
   description: |
     v1 of the Week 2 endpoints. The pairs agree any detail changes on Saturday of each week, and every change starts here first.
     Conventions: money is an integer in piasters (1 EGP = 100 piasters), weights are grams with 3 decimals,
@@ -13,6 +13,11 @@ info:
     to /prices/latest, /prices/history, the Vault summary, the calculators, the price check and the zakat value, so they all agree. The
     response shapes do not change. The Spread is still applied after it, only to selling and break-even numbers.
     v1.9.0 (Month 1 UI, additions only): GET /admin/stats for the Admin dashboard.
+    v1.12.0 (MVP, additions only): F-22 orders with sandbox payment and Price Lock (POST /orders, /orders/{id}/pay, /orders/{id}/cancel,
+    GET /orders, GET /shops/me/orders, POST /shops/me/orders/{id}/status), the public shop page and its guest order
+    (GET /s/{id}, GET /public/shops/{id}, POST /public/shops/{id}/orders, no login), smart notifications AI-02 (GET /notifications,
+    POST /notifications/read) and three new settings. New error codes: payment_declined (402), gone (410, the Price Lock ran out),
+    price_not_available (409), rate_limited (429). NO real money moves: the payment gateway is a sandbox.
     v1.11.0 (additions only): admin moderation: suspend / reinstate a shop, GET /admin/users, /admin/invoices, /admin/reviews, DELETE /admin/reviews/{id}.
     v1.10.0 (MVP, additions only): photos for products and offers (image_path in, image_url out), several offers per shop
     (the lowest running premium wins), GET /marketplace/products, GET /marketplace/offers, q search on /marketplace/shops.
@@ -938,12 +943,209 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /orders:
+    post:
+      summary: "Signed-in customer. Order a product (pickup from the shop). The price is locked for price_lock_minutes"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id]
+              properties:
+                product_id: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Order awaiting payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The product has no price right now (code price_not_available)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    get:
+      summary: "Signed-in customer. My orders, newest first"
+      responses:
+        "200":
+          description: Orders
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Order" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /orders/{id}/pay:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: "Customer. Pay with the sandbox gateway. On success the piece enters the Vault as Shop-Verified and a Digital Invoice is created"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                simulate: { type: string, enum: [success, declined], default: success }
+      responses:
+        "200":
+          description: Paid order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { description: "Test card declined (code payment_declined). The order stays awaiting payment", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Not payable any more (code conflict)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "410": { description: "The Price Lock ran out (code gone). Order again to get the new price", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /orders/{id}/cancel:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: "Customer. Give up an order that is still awaiting payment"
+      responses:
+        "200":
+          description: Cancelled order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Only an order awaiting payment can be cancelled (code conflict)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /shops/me/orders:
+    get:
+      summary: "Approved shop. Orders of my shop, newest first (a guest's name and phone are shown here only)"
+      responses:
+        "200":
+          description: Orders
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ShopOrder" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /shops/me/orders/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: "Approved shop. Move a paid order to ready, or a ready order to completed"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ready, completed] }
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShopOrder" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The order is not in the right status (code conflict)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /s/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: lang, in: query, required: false, schema: { type: string, enum: [ar, en], default: ar } }
+    get:
+      summary: "PUBLIC (no login). The shop's storefront web page. The shop shares this link or a QR code of it"
+      security: []
+      responses:
+        "200": { description: "HTML page", content: { text/html: { schema: { type: string } } } }
+
+  /public/shops/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      summary: "PUBLIC (no login). Shop card and its products with live prices. Rate limited"
+      security: []
+      responses:
+        "200":
+          description: Shop and products
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicStorefront" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { description: "Too many requests (code rate_limited)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /public/shops/{id}/orders:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      summary: "PUBLIC (no login). A website visitor orders and pays (sandbox) in one step, as a guest. Pickup from the shop. Rate limited"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_id, name, phone]
+              properties:
+                product_id: { type: string, format: uuid }
+                name: { type: string, maxLength: 80 }
+                phone: { type: string, description: "6 to 20 digits, may start with +" }
+                simulate: { type: string, enum: [success, declined], default: success }
+      responses:
+        "201":
+          description: Paid guest order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "402": { description: "Test card declined (code payment_declined). Nothing is created", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { description: "Too many requests (code rate_limited)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+
+  /notifications:
+    get:
+      summary: "Signed-in user. My notifications, newest first (max 50). Opening the inbox also checks the price for an unusual move (AI-02)"
+      description: >
+        Price alerts are anomaly detection on PAST prices (a Z-score of the latest daily change against the last 30 days),
+        sent only to users who hold gold in the Vault, at most alert_daily_cap per day. It is NOT a price prediction and NOT
+        buy/sell advice. `data` holds numbers only; the app writes the sentence in the user's language.
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /notifications/read:
+    post:
+      summary: "Signed-in user. Mark one notification (or all, when id is missing) as read"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Done
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
   /admin/settings/{key}:
     parameters:
       - name: key
         in: path
         required: true
-        schema: { type: string, enum: [default_spread_piasters_per_gram, local_market_premium_pct, zakat_nisab_g, zakat_rate, qr_token_ttl_minutes, deal_threshold_pct, label_tolerance_pct, rating_prior_mean, rating_prior_weight, low_star_weight] }
+        schema: { type: string, enum: [default_spread_piasters_per_gram, local_market_premium_pct, zakat_nisab_g, zakat_rate, qr_token_ttl_minutes, deal_threshold_pct, label_tolerance_pct, rating_prior_mean, rating_prior_weight, low_star_weight, price_lock_minutes, alert_z_threshold, alert_daily_cap] }
     get:
       summary: "Admin only. Read one setting"
       responses:
@@ -1352,6 +1554,68 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
 
   schemas:
+    Order:
+      type: object
+      required: [id, shop, product_name, piece_type, karat, weight_g, price_piasters, status, lock_expires_at, paid_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        shop:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        product_name: { type: string }
+        piece_type: { type: string, enum: [coin, bar, jewelry] }
+        karat: { type: integer, enum: [24, 21, 18] }
+        weight_g: { type: number }
+        price_piasters: { type: integer, description: "Locked once, when the order was created" }
+        status: { type: string, enum: [awaiting_payment, paid, ready, completed, cancelled, expired], description: "expired = awaiting payment and the Price Lock ran out" }
+        lock_expires_at: { type: string, format: date-time }
+        paid_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+    ShopOrder:
+      allOf:
+        - { $ref: "#/components/schemas/Order" }
+        - type: object
+          required: [customer]
+          properties:
+            customer:
+              type: object
+              properties:
+                type: { type: string, enum: [app, guest] }
+                name: { type: string, nullable: true, description: "Only for a guest" }
+                phone: { type: string, nullable: true, description: "Only for a guest" }
+    PublicStorefront:
+      type: object
+      properties:
+        shop:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            address: { type: string }
+            phone: { type: string }
+            rating: { type: number, nullable: true }
+            reviews_count: { type: integer }
+            active_offer: { type: object, nullable: true }
+        products: { type: array, items: { type: object } }
+    NotificationList:
+      type: object
+      required: [unread_count, items]
+      properties:
+        unread_count: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [price_spike, price_drop, order_update, review_reply, strong_deal] }
+              data:
+                type: object
+                description: "price_spike/price_drop: change_pct, z, gram_24k_piasters, impact_piasters, pure_grams. order_update: order_id, status, shop_name, product_name."
+              created_at: { type: string, format: date-time }
+              read: { type: boolean }
     Error:
       type: object
       required: [error]

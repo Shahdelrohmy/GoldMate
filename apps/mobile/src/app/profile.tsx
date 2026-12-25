@@ -22,6 +22,8 @@ export default function ProfileRoute() {
       onSignOut={signOut}
       shop={shop}
       onOpenShop={() => router.push('/shop')}
+      onOpenOrders={() => router.push('/my-orders')}
+      onOpenNotifications={() => router.push('/notifications')}
     />
   )
 }

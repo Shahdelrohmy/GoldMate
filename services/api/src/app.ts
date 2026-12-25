@@ -8,6 +8,8 @@ import type { ConsentsRepo } from './db/consents.js'
 import type { DashboardRepo } from './db/dashboard.js'
 import type { InvoicesRepo } from './db/invoices.js'
 import type { MarketplaceRepo } from './db/marketplace.js'
+import type { NotificationsRepo } from './db/notifications.js'
+import type { OrderRow, OrdersRepo } from './db/orders.js'
 import type { OffersRepo } from './db/offers.js'
 import type { PriceRangesRepo } from './db/priceRanges.js'
 import type { ReviewsRepo } from './db/reviews.js'
@@ -27,6 +29,10 @@ import { dashboardRouter } from './routes/dashboard.js'
 import { healthRouter } from './routes/health.js'
 import { invoicesRouter } from './routes/invoices.js'
 import { marketplaceRouter } from './routes/marketplace.js'
+import { notificationsRouter } from './routes/notifications.js'
+import { ordersRouter } from './routes/orders.js'
+import { notify } from './services/notifications.js'
+import { publicRouter } from './routes/public.js'
 import { meRouter } from './routes/me.js'
 import { offersRouter } from './routes/offers.js'
 import { premiumRouter } from './routes/premium.js'
@@ -58,6 +64,8 @@ export function createApp(deps: {
   offersRepo?: OffersRepo
   productsRepo?: ProductsRepo
   marketplaceRepo?: MarketplaceRepo
+  ordersRepo?: OrdersRepo
+  notificationsRepo?: NotificationsRepo
   reviewsRepo?: ReviewsRepo
   dashboardRepo?: DashboardRepo
   /** Latest market price. Default: read with `supabase`. Tests pass their own. */
@@ -99,7 +107,21 @@ export function createApp(deps: {
   if (deps.marketplaceRepo && deps.productsRepo && readPrice) {
     const market = { market: deps.marketplaceRepo, products: deps.productsRepo, readPrice }
     app.use(marketplaceRouter(deps.verifyToken, market))
+    const inbox = deps.notificationsRepo
+    // An app customer gets a notification when the order is paid, ready or completed (guests have no account).
+    const onChange = inbox
+      ? async (o: OrderRow) => {
+          if (o.user_id && o.status !== 'awaiting_payment' && o.status !== 'cancelled') {
+            await notify(inbox, o.user_id, 'order_update', { order_id: o.id, status: o.status, shop_name: o.shop_name, product_name: o.product_name }, `order:${o.id}:${o.status}`)
+          }
+        }
+      : undefined
+    const orders = deps.ordersRepo ? { orders: deps.ordersRepo, market, ...(onChange ? { onChange } : {}) } : undefined
+    if (orders && deps.shopsRepo) app.use(ordersRouter(deps.verifyToken, deps.shopsRepo, orders))
+    app.use(publicRouter(market, orders))
   }
+
+  if (deps.notificationsRepo) app.use(notificationsRouter(deps.verifyToken, deps.notificationsRepo))
 
   if (deps.shopsRepo && deps.reviewsRepo) app.use(reviewsRouter(deps.verifyToken, deps.shopsRepo, deps.reviewsRepo))
 

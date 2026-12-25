@@ -14,6 +14,10 @@ export const RATING_PRIOR_MEAN_SETTING_KEY = 'rating_prior_mean'
 export const RATING_PRIOR_WEIGHT_SETTING_KEY = 'rating_prior_weight'
 export const LOW_STAR_WEIGHT_SETTING_KEY = 'low_star_weight'
 
+export const PRICE_LOCK_KEY = 'price_lock_minutes'
+export const ALERT_Z_KEY = 'alert_z_threshold'
+export const ALERT_CAP_KEY = 'alert_daily_cap'
+
 const between = (min: number, max: number) =>
   z.number('value must be a number').min(min, `value must be at least ${min}`).max(max, `value must be at most ${max}`)
 
@@ -30,6 +34,9 @@ const rules: Record<string, z.ZodType<number>> = {
   [RATING_PRIOR_MEAN_SETTING_KEY]: between(1, 5),
   [RATING_PRIOR_WEIGHT_SETTING_KEY]: between(1, 1000), // 0 would break the rating formula
   [LOW_STAR_WEIGHT_SETTING_KEY]: between(1, 10),
+  [PRICE_LOCK_KEY]: z.int('value must be a whole number of minutes').min(1, 'value must be at least 1').max(60, 'value must be at most 60'),
+  [ALERT_Z_KEY]: between(0.5, 10),
+  [ALERT_CAP_KEY]: z.int('value must be a whole number').min(1, 'value must be at least 1').max(20, 'value must be at most 20'),
 }
 
 function ruleFor(key: string): z.ZodType<number> {

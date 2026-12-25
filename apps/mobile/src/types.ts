@@ -96,6 +96,8 @@ export type PremiumType = 'per_piece' | 'per_gram' | 'percent'
 /** per_piece and per_gram are in EGP (the API stores whole piasters); percent is a percentage (2.5 = 2.5%). */
 export type ShopPremium = { type: PremiumType; value: number }
 export type Shop = {
+  /** The shop id from the API. Missing only in the offline mock. */
+  id?: string
   status: ShopStatus
   name: string
   address: string
